@@ -2550,3 +2550,72 @@ func TestIssue1227AssertExpectationsForObjectsWithMock(t *testing.T) {
 	AssertExpectationsForObjects(mockT, Mock{})
 	assert.Equal(t, 1, mockT.errorfCount)
 }
+
+type stringerMock struct {
+	Mock
+}
+
+func (s *stringerMock) String() string {
+	return s.Called().String(0)
+}
+
+func (s *stringerMock) Foo(b stringerBox) string {
+	return s.Called(b).String(0)
+}
+
+type stringerBox struct {
+	Kay *stringerMock
+}
+
+func TestIssue643MatchedCallDoesNotDeadlockOnStringer(t *testing.T) {
+	k := &stringerMock{}
+	b := stringerBox{Kay: k}
+	k.On("String").Return("string-return")
+	k.On("Foo", b).Return("foo-return")
+
+	done := make(chan string, 1)
+	go func() {
+		done <- k.Foo(b)
+	}()
+
+	select {
+	case got := <-done:
+		assert.Equal(t, "foo-return", got)
+	case <-time.After(time.Second):
+		t.Fatal("Foo deadlocked: argument diff called String while the mock lock was held")
+	}
+}
+
+func TestIssue643UnexpectedCallDoesNotDeadlockOnStringer(t *testing.T) {
+	k := &stringerMock{}
+	b := stringerBox{Kay: k}
+	k.On("String").Return("string-return")
+	k.On("Foo", stringerBox{}).Return("other")
+
+	done := make(chan struct{})
+	panicked := false
+	go func() {
+		defer func() {
+			if recover() != nil {
+				panicked = true
+			}
+			close(done)
+		}()
+		k.Foo(b)
+	}()
+
+	select {
+	case <-done:
+		assert.True(t, panicked)
+	case <-time.After(time.Second):
+		t.Fatal("unexpected Foo deadlocked: argument diff called String while the mock lock was held")
+	}
+}
+
+func TestDiffMockArgumentDoesNotDumpMockFields(t *testing.T) {
+	args := Arguments{&Mock{}}
+	diff, count := args.Diff([]interface{}{"not a mock"})
+	assert.Equal(t, 1, count)
+	assert.Contains(t, diff, "mock.Mock<")
+	assert.NotContains(t, diff, "mutex")
+}
