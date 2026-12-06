@@ -971,8 +971,8 @@ var missing missingArgument
 func (args Arguments) Diff(objects []interface{}) (string, int) {
 	// TODO: could return string as error and nil for No difference
 
-	output := "\n"
 	var differences int
+	var lines []func() string
 
 	maxArgCount := len(args)
 	if len(objects) > maxArgCount {
@@ -980,23 +980,20 @@ func (args Arguments) Diff(objects []interface{}) (string, int) {
 	}
 
 	for i := 0; i < maxArgCount; i++ {
+		// Go 1.17 reuses the loop variable. Capture it before the line closures.
+		i := i
 		var actual, expected interface{}
-		var actualFmt, expectedFmt string
 
 		if len(objects) <= i {
 			actual = missing
-			actualFmt = missing.String()
 		} else {
 			actual = objects[i]
-			actualFmt = fmt.Sprintf("(%[1]T=%[1]v)", actual)
 		}
 
 		if len(args) <= i {
 			expected = missing
-			expectedFmt = missing.String()
 		} else {
 			expected = args[i]
-			expectedFmt = fmt.Sprintf("(%[1]T=%[1]v)", expected)
 		}
 
 		// A missing argument on either side means the call and the expectation
@@ -1007,25 +1004,40 @@ func (args Arguments) Diff(objects []interface{}) (string, int) {
 		_, expectedMissing := expected.(missingArgument)
 		if actualMissing || expectedMissing {
 			differences++
-			output = fmt.Sprintf("%s\t%d: FAIL:  %s != %s\n", output, i, actualFmt, expectedFmt)
+			a, e := actual, expected
+			lines = append(lines, func() string {
+				return fmt.Sprintf("\t%d: FAIL:  %s != %s\n", i, displayArg(a), displayArg(e))
+			})
 			continue
 		}
 
 		if matcher, ok := expected.(argumentMatcher); ok {
 			var matches bool
+			var panicMsg string
 			func() {
 				defer func() {
 					if r := recover(); r != nil {
-						actualFmt = fmt.Sprintf("panic in argument matcher: %v", r)
+						panicMsg = fmt.Sprintf("panic in argument matcher: %v", r)
 					}
 				}()
 				matches = matcher.Matches(actual)
 			}()
-			if matches {
-				output = fmt.Sprintf("%s\t%d: PASS:  %s matched by %s\n", output, i, actualFmt, matcher)
-			} else {
+			a := actual
+			m := matcher
+			msg := panicMsg
+			if msg != "" || !matches {
 				differences++
-				output = fmt.Sprintf("%s\t%d: FAIL:  %s not matched by %s\n", output, i, actualFmt, matcher)
+				lines = append(lines, func() string {
+					shown := msg
+					if shown == "" {
+						shown = displayArg(a)
+					}
+					return fmt.Sprintf("\t%d: FAIL:  %s not matched by %s\n", i, shown, m)
+				})
+			} else {
+				lines = append(lines, func() string {
+					return fmt.Sprintf("\t%d: PASS:  %s matched by %s\n", i, displayArg(a), m)
+				})
 			}
 		} else {
 			switch expected := expected.(type) {
@@ -1034,13 +1046,23 @@ func (args Arguments) Diff(objects []interface{}) (string, int) {
 				if reflect.TypeOf(actual).Name() != string(expected) && reflect.TypeOf(actual).String() != string(expected) {
 					// not match
 					differences++
-					output = fmt.Sprintf("%s\t%d: FAIL:  type %s != type %s - %s\n", output, i, expected, reflect.TypeOf(actual).Name(), actualFmt)
+					a := actual
+					exp := expected
+					actualName := reflect.TypeOf(actual).Name()
+					lines = append(lines, func() string {
+						return fmt.Sprintf("\t%d: FAIL:  type %s != type %s - %s\n", i, exp, actualName, displayArg(a))
+					})
 				}
 			case *IsTypeArgument:
 				actualT := reflect.TypeOf(actual)
 				if actualT != expected.t {
 					differences++
-					output = fmt.Sprintf("%s\t%d: FAIL:  type %s != type %s - %s\n", output, i, safeTypeName(expected.t), safeTypeName(actualT), actualFmt)
+					a := actual
+					expName := safeTypeName(expected.t)
+					actName := safeTypeName(actualT)
+					lines = append(lines, func() string {
+						return fmt.Sprintf("\t%d: FAIL:  type %s != type %s - %s\n", i, expName, actName, displayArg(a))
+					})
 				}
 			case *FunctionalOptionsArgument:
 				var name string
@@ -1051,26 +1073,35 @@ func (args Arguments) Diff(objects []interface{}) (string, int) {
 				const tName = "[]interface{}"
 				if name != reflect.TypeOf(actual).String() && len(expected.values) != 0 {
 					differences++
-					output = fmt.Sprintf("%s\t%d: FAIL:  type %s != type %s - %s\n", output, i, tName, reflect.TypeOf(actual).Name(), actualFmt)
+					a := actual
+					actualName := reflect.TypeOf(actual).Name()
+					lines = append(lines, func() string {
+						return fmt.Sprintf("\t%d: FAIL:  type %s != type %s - %s\n", i, tName, actualName, displayArg(a))
+					})
 				} else {
 					if ef, af := assertOpts(expected.values, actual); ef == "" && af == "" {
-						// match
-						output = fmt.Sprintf("%s\t%d: PASS:  %s == %s\n", output, i, tName, tName)
+						lines = append(lines, func() string {
+							return fmt.Sprintf("\t%d: PASS:  %s == %s\n", i, tName, tName)
+						})
 					} else {
-						// not match
 						differences++
-						output = fmt.Sprintf("%s\t%d: FAIL:  %s != %s\n", output, i, af, ef)
+						lines = append(lines, func() string {
+							return fmt.Sprintf("\t%d: FAIL:  %s != %s\n", i, af, ef)
+						})
 					}
 				}
 
 			default:
+				a, e := actual, expected
 				if assert.ObjectsAreEqual(expected, Anything) || assert.ObjectsAreEqual(actual, Anything) || assert.ObjectsAreEqual(actual, expected) {
-					// match
-					output = fmt.Sprintf("%s\t%d: PASS:  %s == %s\n", output, i, actualFmt, expectedFmt)
+					lines = append(lines, func() string {
+						return fmt.Sprintf("\t%d: PASS:  %s == %s\n", i, displayArg(a), displayArg(e))
+					})
 				} else {
-					// not match
 					differences++
-					output = fmt.Sprintf("%s\t%d: FAIL:  %s != %s\n", output, i, actualFmt, expectedFmt)
+					lines = append(lines, func() string {
+						return fmt.Sprintf("\t%d: FAIL:  %s != %s\n", i, displayArg(a), displayArg(e))
+					})
 				}
 			}
 		}
@@ -1081,7 +1112,12 @@ func (args Arguments) Diff(objects []interface{}) (string, int) {
 		return "No differences.", differences
 	}
 
-	return output, differences
+	var b strings.Builder
+	b.WriteByte('\n')
+	for _, line := range lines {
+		b.WriteString(line())
+	}
+	return b.String(), differences
 }
 
 // Assert compares the arguments with the specified objects and fails if
