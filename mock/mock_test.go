@@ -1676,6 +1676,33 @@ func Test_Mock_AssertExpectationsFunctionalOptionsType_Diff_Arg(t *testing.T) {
 	})
 }
 
+func Test_Arguments_Diff_FunctionalOptionsArgument_NamesMismatchedOption(t *testing.T) {
+	t.Parallel()
+
+	args := Arguments{FunctionalOptions(OpNum(1), OpStr("this"))}
+	diff, count := args.Diff([]interface{}{[]OptionFn{OpNum(1), OpStr("that")}})
+
+	assert.Equal(t, 1, count)
+	assert.Contains(t, diff, `OpStr(*mock.options) -> &mock.options{num:0, str:"that"} != OpStr(*mock.options) -> &mock.options{num:0, str:"this"}`)
+}
+
+func Test_Arguments_Diff_FunctionalOptionsArgument_MultipleParameters(t *testing.T) {
+	t.Parallel()
+
+	opt := func(n int, s string) func(*int, *options) {
+		return func(pn *int, po *options) { *pn, po.str = n, s }
+	}
+	args := Arguments{FunctionalOptions(opt(1, "this"))}
+
+	var diff string
+	var count int
+	assert.NotPanics(t, func() {
+		diff, count = args.Diff([]interface{}{[]func(*int, *options){opt(1, "that")}})
+	})
+	assert.Equal(t, 1, count)
+	assert.Contains(t, diff, `&mock.options{num:0, str:"that"} != `)
+}
+
 func Test_Mock_AssertExpectations_With_Repeatability(t *testing.T) {
 	t.Parallel()
 

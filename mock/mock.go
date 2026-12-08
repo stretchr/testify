@@ -1290,8 +1290,8 @@ func assertOpts(expected, actual interface{}) (expectedFmt, actualFmt string) {
 			return
 		}
 
-		for i := 0; i < ot.NumIn(); i++ {
-			vt := ot.In(i).Elem()
+		for j := 0; j < ot.NumIn(); j++ {
+			vt := ot.In(j).Elem()
 			expectedValues = append(expectedValues, reflect.New(vt))
 			actualValues = append(actualValues, reflect.New(vt))
 		}
@@ -1299,10 +1299,10 @@ func assertOpts(expected, actual interface{}) (expectedFmt, actualFmt string) {
 		reflect.ValueOf(expectedOpt).Call(expectedValues)
 		reflect.ValueOf(actualOpt).Call(actualValues)
 
-		for i := 0; i < ot.NumIn(); i++ {
-			if expectedArg, actualArg := expectedValues[i].Interface(), actualValues[i].Interface(); !assert.ObjectsAreEqual(expectedArg, actualArg) {
+		for j := 0; j < ot.NumIn(); j++ {
+			if expectedArg, actualArg := expectedValues[j].Interface(), actualValues[j].Interface(); !assert.ObjectsAreEqual(expectedArg, actualArg) {
 				expectedFmt = fmt.Sprintf("%s(%T) -> %#v", expectedNames[i], expectedArg, expectedArg)
-				actualFmt = fmt.Sprintf("%s(%T) -> %#v", expectedNames[i], actualArg, actualArg)
+				actualFmt = fmt.Sprintf("%s(%T) -> %#v", actualNames[i], actualArg, actualArg)
 				return
 			}
 		}
