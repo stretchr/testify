@@ -3036,6 +3036,35 @@ Diff:
 		time.Date(2020, 9, 25, 0, 0, 0, 0, time.UTC),
 	)
 	Equal(t, expected, actual)
+
+	expected = `
+
+Diff:
+--- Expected
++++ Actual
+@@ -1,2 +1,2 @@
+-(*string)((len=5) "hello")
++(*string)((len=5) "world")
+ 
+`
+
+	hello, world := "hello", "world"
+	actual = diff(&hello, &world)
+	Equal(t, expected, actual)
+
+	expected = `
+
+Diff:
+--- Expected
++++ Actual
+@@ -1,2 +1,2 @@
+-(string) (len=5) "hello"
++(*string)((len=5) "world")
+ 
+`
+
+	actual = diff("hello", &world)
+	Equal(t, expected, actual)
 }
 
 func TestTimeEqualityErrorFormatting(t *testing.T) {
