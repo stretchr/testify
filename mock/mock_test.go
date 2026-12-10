@@ -1676,6 +1676,50 @@ func Test_Mock_AssertExpectationsFunctionalOptionsType_Diff_Arg(t *testing.T) {
 	})
 }
 
+// Not inlined, so that the option is named after its constructor on every Go
+// version (before Go 1.21 an inlined closure is named after the caller).
+//
+//go:noinline
+func namedOpNum(n int) OptionFn {
+	return func(o *options) {
+		o.num = n
+	}
+}
+
+//go:noinline
+func namedOpStr(s string) OptionFn {
+	return func(o *options) {
+		o.str = s
+	}
+}
+
+func Test_Arguments_Diff_FunctionalOptionsArgument_NamesMismatchedOption(t *testing.T) {
+	t.Parallel()
+
+	args := Arguments{FunctionalOptions(namedOpNum(1), namedOpStr("this"))}
+	diff, count := args.Diff([]interface{}{[]OptionFn{namedOpNum(1), namedOpStr("that")}})
+
+	assert.Equal(t, 1, count)
+	assert.Contains(t, diff, `namedOpStr(*mock.options) -> &mock.options{num:0, str:"that"} != namedOpStr(*mock.options) -> &mock.options{num:0, str:"this"}`)
+}
+
+func Test_Arguments_Diff_FunctionalOptionsArgument_MultipleParameters(t *testing.T) {
+	t.Parallel()
+
+	opt := func(n int, s string) func(*int, *options) {
+		return func(pn *int, po *options) { *pn, po.str = n, s }
+	}
+	args := Arguments{FunctionalOptions(opt(1, "this"))}
+
+	var diff string
+	var count int
+	assert.NotPanics(t, func() {
+		diff, count = args.Diff([]interface{}{[]func(*int, *options){opt(1, "that")}})
+	})
+	assert.Equal(t, 1, count)
+	assert.Contains(t, diff, `&mock.options{num:0, str:"that"} != `)
+}
+
 func Test_Mock_AssertExpectations_With_Repeatability(t *testing.T) {
 	t.Parallel()
 
