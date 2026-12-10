@@ -1676,14 +1676,31 @@ func Test_Mock_AssertExpectationsFunctionalOptionsType_Diff_Arg(t *testing.T) {
 	})
 }
 
+// Not inlined, so that the option is named after its constructor on every Go
+// version (before Go 1.21 an inlined closure is named after the caller).
+//
+//go:noinline
+func namedOpNum(n int) OptionFn {
+	return func(o *options) {
+		o.num = n
+	}
+}
+
+//go:noinline
+func namedOpStr(s string) OptionFn {
+	return func(o *options) {
+		o.str = s
+	}
+}
+
 func Test_Arguments_Diff_FunctionalOptionsArgument_NamesMismatchedOption(t *testing.T) {
 	t.Parallel()
 
-	args := Arguments{FunctionalOptions(OpNum(1), OpStr("this"))}
-	diff, count := args.Diff([]interface{}{[]OptionFn{OpNum(1), OpStr("that")}})
+	args := Arguments{FunctionalOptions(namedOpNum(1), namedOpStr("this"))}
+	diff, count := args.Diff([]interface{}{[]OptionFn{namedOpNum(1), namedOpStr("that")}})
 
 	assert.Equal(t, 1, count)
-	assert.Contains(t, diff, `OpStr(*mock.options) -> &mock.options{num:0, str:"that"} != OpStr(*mock.options) -> &mock.options{num:0, str:"this"}`)
+	assert.Contains(t, diff, `namedOpStr(*mock.options) -> &mock.options{num:0, str:"that"} != namedOpStr(*mock.options) -> &mock.options{num:0, str:"this"}`)
 }
 
 func Test_Arguments_Diff_FunctionalOptionsArgument_MultipleParameters(t *testing.T) {
