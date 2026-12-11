@@ -185,6 +185,13 @@ func Eventuallyf(t TestingT, condition func() bool, waitFor time.Duration, tick 
 // If the condition is not met before waitFor, the collected errors of
 // the last tick are copied to t.
 //
+// For custom assertion helpers used inside condition, accept [TestingT]
+// or a small interface containing only the methods the helper needs, rather
+// than requiring *testing.T or testing.TB. Both *testing.T and *CollectT
+// satisfy TestingT, so the same helper can work inside and outside a retry.
+// Pass the callback's CollectT to the helper so failures remain attached to
+// the current attempt, not the outer test.
+//
 //	externalValue := false
 //	go func() {
 //		time.Sleep(8*time.Second)
