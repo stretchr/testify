@@ -13,13 +13,13 @@
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 // NOTE: Due to the following build constraints, this file will only be compiled
-// when the code is not running on Google App Engine, compiled by GopherJS, and
-// "-tags safe" is not added to the go build command line.  The "disableunsafe"
-// tag is deprecated and thus should not be used.
+// when the code is not running on Google App Engine or compiled by GopherJS
+// or TinyGo, and the go build command line omits "-tags safe".  The
+// "disableunsafe" tag is deprecated and thus should not be used.
 // Go versions prior to 1.4 are disabled because they use a different layout
 // for interfaces which make the implementation of unsafeReflectValue more complex.
-//go:build !js && !appengine && !safe && !disableunsafe && go1.4
-// +build !js,!appengine,!safe,!disableunsafe,go1.4
+//go:build !js && !appengine && !safe && !disableunsafe && !tinygo && go1.4
+// +build !js,!appengine,!safe,!disableunsafe,!tinygo,go1.4
 
 package spew
 
