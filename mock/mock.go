@@ -235,7 +235,7 @@ func (c *Call) Unset() *Call {
 	// in-place filter slice for calls to be removed - iterate from 0'th to last skipping unnecessary ones
 	var index int // write index
 	for _, call := range c.Parent.ExpectedCalls {
-		if call.Method == c.Method {
+		if call.Method == c.Method && matchesAnyArgs(call.Arguments) == matchesAnyArgs(c.Arguments) {
 			_, diffCount := call.Arguments.Diff(c.Arguments)
 			if diffCount == 0 {
 				foundMatchingCall = true
@@ -649,7 +649,8 @@ func (m *Mock) AssertExpectations(t TestingT) bool {
 }
 
 func (m *Mock) checkExpectation(call *Call) (bool, string) {
-	if !call.optional && !m.methodWasCalled(call.Method, call.Arguments) && call.totalCalls == 0 {
+	if !call.optional && call.totalCalls == 0 &&
+		(matchesAnyArgs(call.Arguments) || !m.methodWasCalled(call.Method, call.Arguments)) {
 		return false, fmt.Sprintf("FAIL:\t%s(%s)\n\t\tat: %s", call.Method, call.Arguments.String(), call.callerInfo)
 	}
 	if call.Repeatability > 0 {
@@ -725,6 +726,12 @@ func (m *Mock) IsMethodCallable(t TestingT, methodName string, arguments ...inte
 		if v.Method != methodName {
 			continue
 		}
+		if matchesAnyArgs(v.Arguments) {
+			if v.Repeatability >= 0 {
+				return true
+			}
+			continue
+		}
 		if len(arguments) != len(v.Arguments) {
 			continue
 		}
@@ -787,7 +794,25 @@ const (
 	// Anything is used in Diff and Assert when the argument being tested
 	// shouldn't be taken into consideration.
 	Anything = "mock.Anything"
+
+	// AnyArgs matches any number of arguments, including zero, when used
+	// as the sole expected argument. Unlike Anything, it ignores arity.
+	// Expectations still match in registration order:
+	//
+	//	m.On("Publish", "special").Return(nil)
+	//	m.On("Publish", AnyArgs).Return(errors.New("not configured"))
+	AnyArgs anyArgsMatcher = "mock.AnyArgs"
 )
+
+type anyArgsMatcher string
+
+func matchesAnyArgs(args Arguments) bool {
+	if len(args) != 1 {
+		return false
+	}
+	matcher, ok := args[0].(anyArgsMatcher)
+	return ok && matcher == AnyArgs
+}
 
 // AnythingOfTypeArgument contains the type of an argument
 // for use when type checking.  Used in [Arguments.Diff] and [Arguments.Assert].
@@ -969,6 +994,10 @@ var missing missingArgument
 //
 // Returns the diff string and number of differences found.
 func (args Arguments) Diff(objects []interface{}) (string, int) {
+	if matchesAnyArgs(args) {
+		return "No differences.", 0
+	}
+
 	// TODO: could return string as error and nil for No difference
 
 	output := "\n"
