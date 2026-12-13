@@ -1930,11 +1930,8 @@ func TestEmpty(t *testing.T) {
 	True(t, Empty(mockT, f), "Nil os.File pointer is empty")
 	True(t, Empty(mockT, tiP), "Nil time.Time pointer is empty")
 	True(t, Empty(mockT, tiNP), "time.Time is empty")
-	True(t, Empty(mockT, TStruct{}), "struct with zero values is empty")
 	True(t, Empty(mockT, TString("")), "empty aliased string is empty")
 	True(t, Empty(mockT, sP), "ptr to nil value is empty")
-	True(t, Empty(mockT, &bytes.Buffer{}), "pointer to zero struct is empty")
-	True(t, Empty(mockT, emptyStringer), "interface holding a pointer to a zero struct is empty")
 	True(t, Empty(mockT, [1]int{}), "array is state")
 
 	False(t, Empty(mockT, "something"), "Non Empty string is not empty")
@@ -2074,6 +2071,21 @@ func TestEmpty(t *testing.T) {
 
 		// Here we are testing there is no error message on success
 		{
+			name:           "struct with zero values is empty",
+			value:          TStruct{},
+			expectedResult: true,
+		},
+		{
+			name:           "pointer to zero struct is empty",
+			value:          &bytes.Buffer{},
+			expectedResult: true,
+		},
+		{
+			name:           "interface holding a pointer to a zero struct is empty",
+			value:          emptyStringer,
+			expectedResult: true,
+		},
+		{
 			name:           "pointer to nil interface",
 			value:          &nilStringer,
 			expectedResult: true,
@@ -2117,15 +2129,13 @@ func TestNotEmpty(t *testing.T) {
 	mockT := new(testing.T)
 	chWithValue := make(chan struct{}, 1)
 	chWithValue <- struct{}{}
+	var zeroBuffer bytes.Buffer
 	var nilStringer fmt.Stringer
-	var emptyStringer fmt.Stringer = &bytes.Buffer{}
+	var emptyStringer fmt.Stringer = &zeroBuffer
 	var nonEmptyStringer fmt.Stringer = bytes.NewBufferString("x")
 	var emptySlice interface{} = []int{}
 	var emptyMap interface{} = map[string]int{}
 
-	False(t, NotEmpty(mockT, bytes.Buffer{}), "zero struct is empty")
-	False(t, NotEmpty(mockT, &bytes.Buffer{}), "pointer to zero struct is empty")
-	False(t, NotEmpty(mockT, emptyStringer), "interface holding a pointer to a zero struct is empty")
 	False(t, NotEmpty(mockT, ""), "Empty string is empty")
 	False(t, NotEmpty(mockT, nil), "Nil is empty")
 	False(t, NotEmpty(mockT, []string{}), "Empty string array is empty")
@@ -2184,6 +2194,24 @@ func TestNotEmpty(t *testing.T) {
 			value:          [1]int{},
 			expectedResult: false,
 			expectedErrMsg: "Should NOT be empty, but was [0]\n",
+		},
+		{
+			name:           "zero struct is empty",
+			value:          zeroBuffer,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should NOT be empty, but was %v\n", zeroBuffer),
+		},
+		{
+			name:           "pointer to zero struct is empty",
+			value:          &zeroBuffer,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should NOT be empty, but was %v\n", &zeroBuffer),
+		},
+		{
+			name:           "interface holding a pointer to a zero struct is empty",
+			value:          emptyStringer,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should NOT be empty, but was %v\n", emptyStringer),
 		},
 		{
 			name:           "pointer to nil interface",

@@ -784,7 +784,7 @@ func isEmptyValue(objValue reflect.Value) bool {
 // Slices, maps and channels with zero length are "empty".
 //
 // Pointer values are "empty" if the pointer is nil or if the pointed value is "empty".
-// A pointer to an interface is "empty" if the interface is nil or its dynamic value is "empty".
+// A non-nil pointer to an interface is "empty" if the interface is nil or its dynamic value is "empty".
 //
 //	assert.Empty(t, obj)
 //
@@ -802,7 +802,7 @@ func Empty(t TestingT, object interface{}, msgAndArgs ...interface{}) bool {
 }
 
 // NotEmpty asserts that the specified object is NOT [Empty].
-// For a pointer to an interface, the interface must hold a non-empty dynamic value.
+// A pointer to an interface is not empty only if it is non-nil and the interface holds a non-empty dynamic value.
 //
 //	if assert.NotEmpty(t, obj) {
 //	  assert.Equal(t, "two", obj[1])
