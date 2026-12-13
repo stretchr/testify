@@ -101,6 +101,7 @@ func (a *Assertions) ElementsMatchf(listA interface{}, listB interface{}, msg st
 // Slices, maps and channels with zero length are "empty".
 //
 // Pointer values are "empty" if the pointer is nil or if the pointed value is "empty".
+// A non-nil pointer to an interface is "empty" if the interface is nil or its dynamic value is "empty".
 //
 //	a.Empty(obj)
 //
@@ -121,6 +122,7 @@ func (a *Assertions) Empty(object interface{}, msgAndArgs ...interface{}) bool {
 // Slices, maps and channels with zero length are "empty".
 //
 // Pointer values are "empty" if the pointer is nil or if the pointed value is "empty".
+// A non-nil pointer to an interface is "empty" if the interface is nil or its dynamic value is "empty".
 //
 //	a.Emptyf(obj, "error message %s", "formatted")
 //
@@ -1201,6 +1203,7 @@ func (a *Assertions) NotElementsMatchf(listA interface{}, listB interface{}, msg
 }
 
 // NotEmpty asserts that the specified object is NOT [Empty].
+// A pointer to an interface is not empty only if it is non-nil and the interface holds a non-empty dynamic value.
 //
 //	if a.NotEmpty(obj) {
 //	  assert.Equal(t, "two", obj[1])
@@ -1213,6 +1216,7 @@ func (a *Assertions) NotEmpty(object interface{}, msgAndArgs ...interface{}) boo
 }
 
 // NotEmptyf asserts that the specified object is NOT [Empty].
+// A pointer to an interface is not empty only if it is non-nil and the interface holds a non-empty dynamic value.
 //
 //	if a.NotEmptyf(obj, "error message %s", "formatted") {
 //	  assert.Equal(t, "two", obj[1])

@@ -126,6 +126,7 @@ func ElementsMatchf(t TestingT, listA interface{}, listB interface{}, msg string
 // Slices, maps and channels with zero length are "empty".
 //
 // Pointer values are "empty" if the pointer is nil or if the pointed value is "empty".
+// A non-nil pointer to an interface is "empty" if the interface is nil or its dynamic value is "empty".
 //
 //	require.Empty(t, obj)
 //
@@ -149,6 +150,7 @@ func Empty(t TestingT, object interface{}, msgAndArgs ...interface{}) {
 // Slices, maps and channels with zero length are "empty".
 //
 // Pointer values are "empty" if the pointer is nil or if the pointed value is "empty".
+// A non-nil pointer to an interface is "empty" if the interface is nil or its dynamic value is "empty".
 //
 //	require.Emptyf(t, obj, "error message %s", "formatted")
 //
@@ -1488,6 +1490,7 @@ func NotElementsMatchf(t TestingT, listA interface{}, listB interface{}, msg str
 }
 
 // NotEmpty asserts that the specified object is NOT [Empty].
+// A pointer to an interface is not empty only if it is non-nil and the interface holds a non-empty dynamic value.
 //
 //	require.NotEmpty(t, obj)
 //	require.Equal(t, "two", obj[1])
@@ -1502,6 +1505,7 @@ func NotEmpty(t TestingT, object interface{}, msgAndArgs ...interface{}) {
 }
 
 // NotEmptyf asserts that the specified object is NOT [Empty].
+// A pointer to an interface is not empty only if it is non-nil and the interface holds a non-empty dynamic value.
 //
 //	require.NotEmptyf(t, obj, "error message %s", "formatted")
 //	require.Equal(t, "two", obj[1])
