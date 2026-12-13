@@ -1909,6 +1909,11 @@ func TestEmpty(t *testing.T) {
 	sP := &s
 	x := 1
 	xP := &x
+	var nilStringer fmt.Stringer
+	var emptyStringer fmt.Stringer = &bytes.Buffer{}
+	var nonEmptyStringer fmt.Stringer = bytes.NewBufferString("x")
+	var emptySlice interface{} = []int{}
+	var emptyMap interface{} = map[string]int{}
 
 	type TString string
 	type TStruct struct {
@@ -1928,6 +1933,8 @@ func TestEmpty(t *testing.T) {
 	True(t, Empty(mockT, TStruct{}), "struct with zero values is empty")
 	True(t, Empty(mockT, TString("")), "empty aliased string is empty")
 	True(t, Empty(mockT, sP), "ptr to nil value is empty")
+	True(t, Empty(mockT, &bytes.Buffer{}), "pointer to zero struct is empty")
+	True(t, Empty(mockT, emptyStringer), "interface holding a pointer to a zero struct is empty")
 	True(t, Empty(mockT, [1]int{}), "array is state")
 
 	False(t, Empty(mockT, "something"), "Non Empty string is not empty")
@@ -2003,6 +2010,12 @@ func TestEmpty(t *testing.T) {
 			expectedErrMsg: fmt.Sprintf("Should be empty, but was %p\n", xP),
 		},
 		{
+			name:           "pointer to interface holding a non-empty value",
+			value:          &nonEmptyStringer,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should be empty, but was %p\n", &nonEmptyStringer),
+		},
+		{
 			name:           "array is not state",
 			value:          [1]int{42},
 			expectedResult: false,
@@ -2061,6 +2074,26 @@ func TestEmpty(t *testing.T) {
 
 		// Here we are testing there is no error message on success
 		{
+			name:           "pointer to nil interface",
+			value:          &nilStringer,
+			expectedResult: true,
+		},
+		{
+			name:           "pointer to interface holding a pointer to a zero struct",
+			value:          &emptyStringer,
+			expectedResult: true,
+		},
+		{
+			name:           "pointer to interface holding an empty slice",
+			value:          &emptySlice,
+			expectedResult: true,
+		},
+		{
+			name:           "pointer to interface holding an empty map",
+			value:          &emptyMap,
+			expectedResult: true,
+		},
+		{
 			name:           "Empty string is empty",
 			value:          "",
 			expectedResult: true,
@@ -2084,7 +2117,15 @@ func TestNotEmpty(t *testing.T) {
 	mockT := new(testing.T)
 	chWithValue := make(chan struct{}, 1)
 	chWithValue <- struct{}{}
+	var nilStringer fmt.Stringer
+	var emptyStringer fmt.Stringer = &bytes.Buffer{}
+	var nonEmptyStringer fmt.Stringer = bytes.NewBufferString("x")
+	var emptySlice interface{} = []int{}
+	var emptyMap interface{} = map[string]int{}
 
+	False(t, NotEmpty(mockT, bytes.Buffer{}), "zero struct is empty")
+	False(t, NotEmpty(mockT, &bytes.Buffer{}), "pointer to zero struct is empty")
+	False(t, NotEmpty(mockT, emptyStringer), "interface holding a pointer to a zero struct is empty")
 	False(t, NotEmpty(mockT, ""), "Empty string is empty")
 	False(t, NotEmpty(mockT, nil), "Nil is empty")
 	False(t, NotEmpty(mockT, []string{}), "Empty string array is empty")
@@ -2144,8 +2185,38 @@ func TestNotEmpty(t *testing.T) {
 			expectedResult: false,
 			expectedErrMsg: "Should NOT be empty, but was [0]\n",
 		},
+		{
+			name:           "pointer to nil interface",
+			value:          &nilStringer,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should NOT be empty, but was %p\n", &nilStringer),
+		},
+		{
+			name:           "pointer to interface holding a pointer to a zero struct",
+			value:          &emptyStringer,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should NOT be empty, but was %p\n", &emptyStringer),
+		},
+		{
+			name:           "pointer to interface holding an empty slice",
+			value:          &emptySlice,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should NOT be empty, but was %p\n", &emptySlice),
+		},
+		{
+			name:           "pointer to interface holding an empty map",
+			value:          &emptyMap,
+			expectedResult: false,
+			expectedErrMsg: fmt.Sprintf("Should NOT be empty, but was %p\n", &emptyMap),
+		},
 
 		// Here we are testing there is no error message on success
+		{
+			name:           "pointer to interface holding a non-empty value",
+			value:          &nonEmptyStringer,
+			expectedResult: true,
+			expectedErrMsg: "",
+		},
 		{
 			name:           "Non Empty string is not empty",
 			value:          "something",
