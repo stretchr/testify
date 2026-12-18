@@ -230,3 +230,30 @@ func TestHttpBodyWrappers(t *testing.T) {
 	assert.False(mockAssert.HTTPBodyNotContains(httpHelloName, "GET", "/", url.Values{"name": []string{"World"}}, "World"))
 	assert.True(mockAssert.HTTPBodyNotContains(httpHelloName, "GET", "/", url.Values{"name": []string{"World"}}, "world"))
 }
+
+func TestHTTPAssertionsPreserveURLQuery(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		values url.Values
+		want   string
+	}{
+		{"url only", "/search?lang=en", nil, "lang=en"},
+		{"append values", "/search?lang=en#results", url.Values{"q": {"a & b"}}, "lang=en&q=a+%26+b"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.RawQuery != tt.want {
+					w.WriteHeader(http.StatusBadRequest)
+				} else {
+					w.WriteHeader(http.StatusOK)
+				}
+				_, _ = io.WriteString(w, r.URL.RawQuery)
+			}
+
+			HTTPStatusCode(t, handler, http.MethodGet, tt.target, tt.values, http.StatusOK)
+			Equal(t, tt.want, HTTPBody(handler, http.MethodGet, tt.target, tt.values))
+		})
+	}
+}
