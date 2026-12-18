@@ -4217,3 +4217,43 @@ func TestNotErrorAsWithErrorTooLongToPrint(t *testing.T) {
 	            	in chain: "long: [0 0 0`)
 	Contains(t, mockT.errorString(), "<... truncated>")
 }
+
+func TestFormatNonStringUnsupportedTypesAndMapKeys(t *testing.T) {
+	t.Parallel()
+
+	type customStruct struct {
+		V int
+	}
+
+	t.Run("Subset unsupported non-string list and subset", func(t *testing.T) {
+		mockT := new(mockTestingT)
+		False(t, Subset(mockT, 42, []int{1}))
+		Contains(t, mockT.errorString(), "42 has an unsupported type int")
+
+		mockT = new(mockTestingT)
+		False(t, Subset(mockT, []int{1}, customStruct{V: 1}))
+		Contains(t, mockT.errorString(), "has an unsupported type struct")
+		NotContains(t, mockT.errorString(), "%!q")
+	})
+
+	t.Run("ElementsMatch unsupported non-string value", func(t *testing.T) {
+		mockT := new(mockTestingT)
+		False(t, ElementsMatch(mockT, 42, []int{1}))
+		Contains(t, mockT.errorString(), "42 has an unsupported type int, expecting array or slice")
+
+		mockT = new(mockTestingT)
+		False(t, ElementsMatch(mockT, []int{1}, customStruct{V: 1}))
+		Contains(t, mockT.errorString(), "has an unsupported type struct, expecting array or slice")
+		NotContains(t, mockT.errorString(), "%!q")
+	})
+
+	t.Run("InDeltaMapValues missing non-string and string keys", func(t *testing.T) {
+		mockT := new(mockTestingT)
+		False(t, InDeltaMapValues(mockT, map[int]float64{42: 1.0}, map[int]float64{99: 1.0}, 0.1))
+		Contains(t, mockT.errorString(), "missing key 42 in actual map")
+
+		mockT = new(mockTestingT)
+		False(t, InDeltaMapValues(mockT, map[string]float64{"foo": 1.0}, map[string]float64{"bar": 1.0}, 0.1))
+		Contains(t, mockT.errorString(), `missing key "foo" in actual map`)
+	})
+}
