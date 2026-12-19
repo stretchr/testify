@@ -372,6 +372,65 @@ func TestCopyExportedFields(t *testing.T) {
 	}
 }
 
+func TestEqualExportedValuesNilInterfaces(t *testing.T) {
+	t.Parallel()
+
+	var nilValueA, nilValueB interface{}
+	var populatedValue interface{} = Nested{1, "private"}
+	cases := []struct {
+		name             string
+		expected, actual interface{}
+		wantEqual        bool
+	}{
+		{
+			name:      "nil in interface slice",
+			expected:  []interface{}{nil, Nested{1, "first"}},
+			actual:    []interface{}{nil, Nested{1, "second"}},
+			wantEqual: true,
+		},
+		{
+			name:      "nil in interface array",
+			expected:  [2]interface{}{nil, Nested{1, "first"}},
+			actual:    [2]interface{}{nil, Nested{1, "second"}},
+			wantEqual: true,
+		},
+		{
+			name:      "pointer to nil interface",
+			expected:  &nilValueA,
+			actual:    &nilValueB,
+			wantEqual: true,
+		},
+		{
+			name:      "nil and populated interface pointers",
+			expected:  &nilValueA,
+			actual:    &populatedValue,
+			wantEqual: false,
+		},
+		{
+			name:      "typed nil is not an empty interface",
+			expected:  []interface{}{(*int)(nil)},
+			actual:    []interface{}{nil},
+			wantEqual: false,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			mockT := &mockTestingT{}
+			var got bool
+			if !NotPanics(t, func() {
+				got = EqualExportedValues(mockT, c.expected, c.actual)
+			}) {
+				return
+			}
+			if got != c.wantEqual || mockT.Failed() == c.wantEqual {
+				t.Errorf("EqualExportedValues() = %v, want %v (assertion output: %q)",
+					got, c.wantEqual, mockT.errorString())
+			}
+		})
+	}
+}
+
 func TestEqualExportedValues(t *testing.T) {
 	t.Parallel()
 

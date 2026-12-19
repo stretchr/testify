@@ -111,7 +111,9 @@ func copyExportedFields(expected interface{}) interface{} {
 	case reflect.Ptr:
 		result := reflect.New(expectedType.Elem())
 		unexportedRemoved := copyExportedFields(expectedValue.Elem().Interface())
-		result.Elem().Set(reflect.ValueOf(unexportedRemoved))
+		if unexportedRemoved != nil {
+			result.Elem().Set(reflect.ValueOf(unexportedRemoved))
+		}
 		return result.Interface()
 
 	case reflect.Array, reflect.Slice:
@@ -123,11 +125,10 @@ func copyExportedFields(expected interface{}) interface{} {
 		}
 		for i := 0; i < expectedValue.Len(); i++ {
 			index := expectedValue.Index(i)
-			if isNil(index) {
-				continue
-			}
 			unexportedRemoved := copyExportedFields(index.Interface())
-			result.Index(i).Set(reflect.ValueOf(unexportedRemoved))
+			if unexportedRemoved != nil {
+				result.Index(i).Set(reflect.ValueOf(unexportedRemoved))
+			}
 		}
 		return result.Interface()
 
