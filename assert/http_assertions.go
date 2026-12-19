@@ -8,15 +8,34 @@ import (
 	"strings"
 )
 
+// newHTTPRequest adds the supplied query values without losing components
+// already present in the request target.
+func newHTTPRequest(method, target string, values url.Values) (*http.Request, error) {
+	req, err := http.NewRequest(method, target, http.NoBody)
+	if err != nil {
+		return nil, err
+	}
+	if query := values.Encode(); query != "" {
+		if req.URL.RawQuery != "" {
+			rawQuery := req.URL.RawQuery
+			if !strings.HasSuffix(rawQuery, "&") {
+				rawQuery += "&"
+			}
+			query = rawQuery + query
+		}
+		req.URL.RawQuery = query
+	}
+	return req, nil
+}
+
 // httpCode is a helper that returns HTTP code of the response. It returns -1 and
 // an error if building a new request fails.
 func httpCode(handler http.HandlerFunc, method, url string, values url.Values) (int, error) {
 	w := httptest.NewRecorder()
-	req, err := http.NewRequest(method, url, http.NoBody)
+	req, err := newHTTPRequest(method, url, values)
 	if err != nil {
 		return -1, err
 	}
-	req.URL.RawQuery = values.Encode()
 	handler(w, req)
 	return w.Code, nil
 }
@@ -113,10 +132,7 @@ func HTTPStatusCode(t TestingT, handler http.HandlerFunc, method, url string, va
 // empty string if building a new request fails.
 func HTTPBody(handler http.HandlerFunc, method, url string, values url.Values) string {
 	w := httptest.NewRecorder()
-	if len(values) > 0 {
-		url += "?" + values.Encode()
-	}
-	req, err := http.NewRequest(method, url, http.NoBody)
+	req, err := newHTTPRequest(method, url, values)
 	if err != nil {
 		return ""
 	}
