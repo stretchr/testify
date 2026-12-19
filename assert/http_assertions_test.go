@@ -239,6 +239,7 @@ func TestHTTPAssertionsPreserveURLQuery(t *testing.T) {
 		want   string
 	}{
 		{"url only", "/search?lang=en", nil, "lang=en"},
+		{"reuse trailing separator", "/search?lang=en&", url.Values{"q": {"go"}}, "lang=en&q=go"},
 		{"append values", "/search?lang=en#results", url.Values{"q": {"a & b"}}, "lang=en&q=a+%26+b"},
 	}
 	for _, tt := range tests {

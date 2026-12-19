@@ -17,7 +17,11 @@ func newHTTPRequest(method, target string, values url.Values) (*http.Request, er
 	}
 	if query := values.Encode(); query != "" {
 		if req.URL.RawQuery != "" {
-			query = req.URL.RawQuery + "&" + query
+			rawQuery := req.URL.RawQuery
+			if !strings.HasSuffix(rawQuery, "&") {
+				rawQuery += "&"
+			}
+			query = rawQuery + query
 		}
 		req.URL.RawQuery = query
 	}
