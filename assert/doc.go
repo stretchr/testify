@@ -47,4 +47,11 @@
 //
 // Every assertion function also takes an optional string message as the final argument,
 // allowing custom error messages to be appended to the message the assertion method outputs.
+//
+// # Comparing values of different types
+//
+// [Equal] compares values without converting between types. For example,
+// Equal(t, int32(123), int64(123)) fails even though both numbers are 123.
+// [Exactly] reports a type mismatch explicitly and otherwise delegates to
+// Equal. For numeric comparisons that allow conversion, use [EqualValues].
 package assert
