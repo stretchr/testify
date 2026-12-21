@@ -1301,6 +1301,12 @@ func (a *Assertions) NotImplementsf(interfaceObject interface{}, object interfac
 
 // NotNil asserts that the specified object is not nil.
 //
+// NotNil passes for values whose type cannot hold nil (an int, a string, a
+// struct). When such a value is held in an interface, for example a
+// context.Context or an error backed by a struct, the assertion cannot see
+// the interface type and passes as well. Use the strict variant to fail on
+// types that cannot be nil.
+//
 //	a.NotNil(err)
 func (a *Assertions) NotNil(object interface{}, msgAndArgs ...interface{}) {
 	if h, ok := a.t.(tHelper); ok {
@@ -1309,7 +1315,49 @@ func (a *Assertions) NotNil(object interface{}, msgAndArgs ...interface{}) {
 	NotNil(a.t, object, msgAndArgs...)
 }
 
+// NotNilStrict asserts that the specified object is not nil and that its type
+// can hold nil. Unlike NotNil, it fails when the object's type cannot be nil
+// (an int, a string, a struct), since such a value is never nil and the
+// assertion would otherwise always pass.
+//
+// Reflection only sees the dynamic value, so NotNilStrict also fails for an
+// interface holding a non-nillable value, for example a context.Context backed
+// by a struct. Use NotNil when asserting on an interface whose concrete type
+// is unknown.
+//
+//	a.NotNilStrict(err)
+func (a *Assertions) NotNilStrict(object interface{}, msgAndArgs ...interface{}) {
+	if h, ok := a.t.(tHelper); ok {
+		h.Helper()
+	}
+	NotNilStrict(a.t, object, msgAndArgs...)
+}
+
+// NotNilStrictf asserts that the specified object is not nil and that its type
+// can hold nil. Unlike NotNil, it fails when the object's type cannot be nil
+// (an int, a string, a struct), since such a value is never nil and the
+// assertion would otherwise always pass.
+//
+// Reflection only sees the dynamic value, so NotNilStrictf also fails for an
+// interface holding a non-nillable value, for example a context.Context backed
+// by a struct. Use NotNil when asserting on an interface whose concrete type
+// is unknown.
+//
+//	a.NotNilStrictf(err, "error message %s", "formatted")
+func (a *Assertions) NotNilStrictf(object interface{}, msg string, args ...interface{}) {
+	if h, ok := a.t.(tHelper); ok {
+		h.Helper()
+	}
+	NotNilStrictf(a.t, object, msg, args...)
+}
+
 // NotNilf asserts that the specified object is not nil.
+//
+// NotNilf passes for values whose type cannot hold nil (an int, a string, a
+// struct). When such a value is held in an interface, for example a
+// context.Context or an error backed by a struct, the assertion cannot see
+// the interface type and passes as well. Use the strict variant to fail on
+// types that cannot be nil.
 //
 //	a.NotNilf(err, "error message %s", "formatted")
 func (a *Assertions) NotNilf(object interface{}, msg string, args ...interface{}) {

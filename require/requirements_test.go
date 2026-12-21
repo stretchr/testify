@@ -116,6 +116,30 @@ func TestNotNil(t *testing.T) {
 	}
 }
 
+func TestNotNilStrict(t *testing.T) {
+	t.Parallel()
+
+	NotNilStrict(t, new(AssertionTesterConformingObject))
+
+	mockT := new(MockT)
+	NotNilStrict(mockT, nil)
+	if !mockT.Failed {
+		t.Error("Check should fail")
+	}
+
+	mockT = new(MockT)
+	NotNilStrict(mockT, 1)
+	if !mockT.Failed {
+		t.Error("Check should fail")
+	}
+
+	mockT = new(MockT)
+	NotNilStrict(mockT, struct{}{})
+	if !mockT.Failed {
+		t.Error("Check should fail")
+	}
+}
+
 func TestNil(t *testing.T) {
 	t.Parallel()
 
