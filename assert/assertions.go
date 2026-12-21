@@ -702,17 +702,36 @@ func Exactly(t TestingT, expected, actual interface{}, msgAndArgs ...interface{}
 	return Equal(t, expected, actual, msgAndArgs...)
 }
 
-// NotNil asserts that the specified object is not nil.
+// NotNil asserts that the specified object is not nil. It fails when the
+// object's type cannot hold nil (an int, a string, a struct), since such a
+// value is never nil and the assertion would otherwise always pass.
 //
 //	assert.NotNil(t, err)
 func NotNil(t TestingT, object interface{}, msgAndArgs ...interface{}) bool {
-	if !isNil(object) {
-		return true
-	}
 	if h, ok := t.(tHelper); ok {
 		h.Helper()
 	}
+	if object != nil && !isNillable(reflect.TypeOf(object)) {
+		return Fail(t, fmt.Sprintf("Invalid type: %T cannot be nil", object), msgAndArgs...)
+	}
+	if !isNil(object) {
+		return true
+	}
 	return Fail(t, "Expected value not to be nil.", msgAndArgs...)
+}
+
+// isNillable reports whether a value of the type may be nil.
+func isNillable(t reflect.Type) bool {
+	switch t.Kind() {
+	case
+		reflect.Chan, reflect.Func,
+		reflect.Interface, reflect.Map,
+		reflect.Ptr, reflect.Slice, reflect.UnsafePointer:
+
+		return true
+	}
+
+	return false
 }
 
 // isNil checks if a specified object is nil or not, without Failing.
@@ -722,16 +741,7 @@ func isNil(object interface{}) bool {
 	}
 
 	value := reflect.ValueOf(object)
-	switch value.Kind() {
-	case
-		reflect.Chan, reflect.Func,
-		reflect.Interface, reflect.Map,
-		reflect.Ptr, reflect.Slice, reflect.UnsafePointer:
-
-		return value.IsNil()
-	}
-
-	return false
+	return isNillable(value.Type()) && value.IsNil()
 }
 
 // Nil asserts that the specified object is nil.

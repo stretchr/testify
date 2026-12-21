@@ -1326,7 +1326,9 @@ func (a *Assertions) NotImplementsf(interfaceObject interface{}, object interfac
 	return NotImplementsf(a.t, interfaceObject, object, msg, args...)
 }
 
-// NotNil asserts that the specified object is not nil.
+// NotNil asserts that the specified object is not nil. It fails when the
+// object's type cannot hold nil (an int, a string, a struct), since such a
+// value is never nil and the assertion would otherwise always pass.
 //
 //	a.NotNil(err)
 func (a *Assertions) NotNil(object interface{}, msgAndArgs ...interface{}) bool {
@@ -1336,7 +1338,9 @@ func (a *Assertions) NotNil(object interface{}, msgAndArgs ...interface{}) bool 
 	return NotNil(a.t, object, msgAndArgs...)
 }
 
-// NotNilf asserts that the specified object is not nil.
+// NotNilf asserts that the specified object is not nil. It fails when the
+// object's type cannot hold nil (an int, a string, a struct), since such a
+// value is never nil and the assertion would otherwise always pass.
 //
 //	a.NotNilf(err, "error message %s", "formatted")
 func (a *Assertions) NotNilf(object interface{}, msg string, args ...interface{}) bool {

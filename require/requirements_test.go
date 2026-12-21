@@ -632,9 +632,8 @@ func ExampleValueAssertionFunc() {
 		arg       string
 		assertion ValueAssertionFunc
 	}{
-		{"true is not nil", "true", NotNil},
-		{"empty string is nil", "", Nil},
-		{"zero is not nil", "0", NotNil},
+		{"object is not nil", `{"x":1}`, NotNil},
+		{"null is nil", "null", Nil},
 		{"zero is zero", "0", Zero},
 		{"false is zero", "false", Zero},
 	}
@@ -654,7 +653,7 @@ func TestValueAssertionFunc(t *testing.T) {
 		value     interface{}
 		assertion ValueAssertionFunc
 	}{
-		{"notNil", true, NotNil},
+		{"notNil", new(int), NotNil},
 		{"nil", nil, Nil},
 		{"empty", []int{}, Empty},
 		{"notEmpty", []int{1}, NotEmpty},
