@@ -1647,7 +1647,9 @@ func NotImplementsf(t TestingT, interfaceObject interface{}, object interface{},
 	t.FailNow()
 }
 
-// NotNil asserts that the specified object is not nil.
+// NotNil asserts that the specified object is not nil. It fails when the
+// object's type cannot hold nil (an int, a string, a struct), since such a
+// value is never nil and the assertion would otherwise always pass.
 //
 //	require.NotNil(t, err)
 func NotNil(t TestingT, object interface{}, msgAndArgs ...interface{}) {
@@ -1660,7 +1662,9 @@ func NotNil(t TestingT, object interface{}, msgAndArgs ...interface{}) {
 	t.FailNow()
 }
 
-// NotNilf asserts that the specified object is not nil.
+// NotNilf asserts that the specified object is not nil. It fails when the
+// object's type cannot hold nil (an int, a string, a struct), since such a
+// value is never nil and the assertion would otherwise always pass.
 //
 //	require.NotNilf(t, err, "error message %s", "formatted")
 func NotNilf(t TestingT, object interface{}, msg string, args ...interface{}) {

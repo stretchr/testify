@@ -879,6 +879,15 @@ func TestNotNil(t *testing.T) {
 	if NotNil(mockT, (*struct{})(nil)) {
 		t.Error("NotNil should return false: object is (*struct{})(nil)")
 	}
+	if NotNil(mockT, 1) {
+		t.Error("NotNil should return false: 1 cannot be nil")
+	}
+	if NotNil(mockT, "string") {
+		t.Error("NotNil should return false: \"string\" cannot be nil")
+	}
+	if NotNil(mockT, struct{}{}) {
+		t.Error("NotNil should return false: struct{}{} cannot be nil")
+	}
 }
 
 func TestNil(t *testing.T) {
@@ -3282,7 +3291,7 @@ func TestValueAssertionFunc(t *testing.T) {
 		value     interface{}
 		assertion ValueAssertionFunc
 	}{
-		{"notNil", true, NotNil},
+		{"notNil", new(int), NotNil},
 		{"nil", nil, Nil},
 		{"empty", []int{}, Empty},
 		{"notEmpty", []int{1}, NotEmpty},

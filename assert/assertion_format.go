@@ -667,7 +667,9 @@ func NotImplementsf(t TestingT, interfaceObject interface{}, object interface{},
 	return NotImplements(t, interfaceObject, object, append([]interface{}{msg}, args...)...)
 }
 
-// NotNilf asserts that the specified object is not nil.
+// NotNilf asserts that the specified object is not nil. It fails when the
+// object's type cannot hold nil (an int, a string, a struct), since such a
+// value is never nil and the assertion would otherwise always pass.
 //
 //	assert.NotNilf(t, err, "error message %s", "formatted")
 func NotNilf(t TestingT, object interface{}, msg string, args ...interface{}) bool {
