@@ -7,6 +7,10 @@ import (
 
 // isOrdered checks that collection contains orderable elements.
 func isOrdered(t TestingT, object interface{}, allowedComparesResults []compareResult, failMessage string, msgAndArgs ...interface{}) bool {
+	if object == nil {
+		return true // a nil collection is empty, like a typed nil slice
+	}
+
 	objKind := reflect.TypeOf(object).Kind()
 	if objKind != reflect.Slice && objKind != reflect.Array {
 		return Fail(t, fmt.Sprintf("object %T is not an ordered collection", object), msgAndArgs...)

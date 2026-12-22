@@ -1288,6 +1288,30 @@ func TestNotSubsetNil(t *testing.T) {
 	}
 }
 
+// A nil list is the empty set, just like a nil subset (see Subset) and a
+// nil list in ElementsMatch. It must not panic.
+func TestSubsetNotSubsetNilList(t *testing.T) {
+	t.Parallel()
+
+	mockT := new(mockTestingT)
+
+	if !Subset(mockT, nil, []int{}) {
+		t.Error("Subset(nil, []int{}) should return true")
+	}
+	if !Subset(mockT, nil, map[string]int{}) {
+		t.Error("Subset(nil, map[string]int{}) should return true")
+	}
+	if Subset(mockT, nil, []int{1}) {
+		t.Error("Subset(nil, []int{1}) should return false")
+	}
+	if NotSubset(mockT, nil, []int{}) {
+		t.Error("NotSubset(nil, []int{}) should return false")
+	}
+	if !NotSubset(mockT, nil, []int{1}) {
+		t.Error("NotSubset(nil, []int{1}) should return true")
+	}
+}
+
 func Test_containsElement(t *testing.T) {
 	t.Parallel()
 
