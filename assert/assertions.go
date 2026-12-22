@@ -1012,6 +1012,9 @@ func Subset(t TestingT, list, subset interface{}, msgAndArgs ...interface{}) (ok
 	if subset == nil {
 		return true // we consider nil to be equal to the nil set
 	}
+	if list == nil {
+		list = []interface{}{} // a nil list is the empty set, like a nil subset
+	}
 
 	listKind := reflect.TypeOf(list).Kind()
 	if listKind != reflect.Array && listKind != reflect.Slice && listKind != reflect.Map {
@@ -1079,6 +1082,9 @@ func NotSubset(t TestingT, list, subset interface{}, msgAndArgs ...interface{}) 
 	}
 	if subset == nil {
 		return Fail(t, "nil is the empty set which is a subset of every set", msgAndArgs...)
+	}
+	if list == nil {
+		list = []interface{}{} // a nil list is the empty set, like a nil subset
 	}
 
 	listKind := reflect.TypeOf(list).Kind()

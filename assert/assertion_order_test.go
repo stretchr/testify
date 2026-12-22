@@ -224,3 +224,24 @@ func TestOrderingMsgAndArgsForwarding(t *testing.T) {
 		Contains(t, out.buf.String(), expectedOutput)
 	}
 }
+
+// A nil collection is empty, like a typed nil slice, so it is trivially
+// ordered. It must not panic.
+func TestIsOrderedNil(t *testing.T) {
+	t.Parallel()
+
+	mockT := new(testing.T)
+
+	if !IsIncreasing(mockT, nil) {
+		t.Error("IsIncreasing(nil) should return true")
+	}
+	if !IsNonIncreasing(mockT, nil) {
+		t.Error("IsNonIncreasing(nil) should return true")
+	}
+	if !IsDecreasing(mockT, nil) {
+		t.Error("IsDecreasing(nil) should return true")
+	}
+	if !IsNonDecreasing(mockT, nil) {
+		t.Error("IsNonDecreasing(nil) should return true")
+	}
+}
