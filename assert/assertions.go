@@ -1803,14 +1803,17 @@ func FileExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 }
 
 // NoFileExists checks whether a file does not exist in a given path. It fails
-// if the path points to an existing _file_ only.
+// if the path points to an existing _file_ or there is an error checking whether it exists.
 func NoFileExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 	if h, ok := t.(tHelper); ok {
 		h.Helper()
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
-		return true
+		if os.IsNotExist(err) {
+			return true
+		}
+		return Fail(t, fmt.Sprintf("error when running os.Lstat(%q): %s", path, err), msgAndArgs...)
 	}
 	if info.IsDir() {
 		return true
@@ -1838,7 +1841,7 @@ func DirExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 }
 
 // NoDirExists checks whether a directory does not exist in the given path.
-// It fails if the path points to an existing _directory_ only.
+// It fails if the path points to an existing _directory_ or there is an error checking whether it exists.
 func NoDirExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 	if h, ok := t.(tHelper); ok {
 		h.Helper()
@@ -1848,7 +1851,7 @@ func NoDirExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 		if os.IsNotExist(err) {
 			return true
 		}
-		return true
+		return Fail(t, fmt.Sprintf("error when running os.Lstat(%q): %s", path, err), msgAndArgs...)
 	}
 	if !info.IsDir() {
 		return true

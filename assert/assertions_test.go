@@ -2647,6 +2647,11 @@ func TestNoFileExists(t *testing.T) {
 	link = getTempSymlinkPath(t, "non_existent_file")
 	mockT = new(testing.T)
 	False(t, NoFileExists(mockT, link))
+
+	errorT := new(mockTestingT)
+	False(t, NoFileExists(errorT, "invalid\x00path"))
+	True(t, errorT.Failed())
+	Contains(t, errorT.errorString(), "error when running os.Lstat")
 }
 
 func getTempSymlinkPath(t *testing.T, file string) string {
@@ -2700,6 +2705,11 @@ func TestNoDirExists(t *testing.T) {
 	link = getTempSymlinkPath(t, "non_existent_dir")
 	mockT = new(testing.T)
 	True(t, NoDirExists(mockT, link))
+
+	errorT := new(mockTestingT)
+	False(t, NoDirExists(errorT, "invalid\x00path"))
+	True(t, errorT.Failed())
+	Contains(t, errorT.errorString(), "error when running os.Lstat")
 }
 
 func TestJSONEq_EqualSONString(t *testing.T) {
