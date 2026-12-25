@@ -931,6 +931,9 @@ func containsElement(list interface{}, element interface{}) (ok, found bool) {
 
 	if listKind == reflect.String {
 		elementValue := reflect.ValueOf(element)
+		if elementValue.Kind() != reflect.String {
+			return true, false
+		}
 		return true, strings.Contains(listValue.String(), elementValue.String())
 	}
 
