@@ -2550,3 +2550,131 @@ func TestIssue1227AssertExpectationsForObjectsWithMock(t *testing.T) {
 	AssertExpectationsForObjects(mockT, Mock{})
 	assert.Equal(t, 1, mockT.errorfCount)
 }
+
+func Test_Mock_AssertExpectations_MatchedByNotReEvaluated(t *testing.T) {
+	t.Parallel()
+
+	t.Run("single call", func(t *testing.T) {
+		t.Parallel()
+
+		var mockedService TestExampleImplementation
+		var evalCount int
+
+		mockedService.On("TheExampleMethod2", MatchedBy(func(b bool) bool {
+			evalCount++
+			return b
+		})).Return()
+
+		mockedService.TheExampleMethod2(true)
+		assert.Equal(t, 1, evalCount)
+
+		tt := new(testing.T)
+		assert.True(t, mockedService.AssertExpectations(tt))
+		assert.True(t, mockedService.AssertExpectations(tt))
+		assert.Equal(t, 1, evalCount)
+	})
+
+	t.Run("non-reentrant matcher", func(t *testing.T) {
+		t.Parallel()
+
+		var mockedService TestExampleImplementation
+		var called bool
+
+		mockedService.On("TheExampleMethod2", MatchedBy(func(b bool) bool {
+			if called {
+				t.Error("MatchedBy matcher was re-evaluated")
+				return false
+			}
+			called = true
+			return b
+		})).Return().Once()
+
+		mockedService.TheExampleMethod2(true)
+
+		tt := new(testing.T)
+		assert.True(t, mockedService.AssertExpectations(tt))
+	})
+
+	t.Run("with repeatability", func(t *testing.T) {
+		t.Parallel()
+
+		var mockedService TestExampleImplementation
+		var evalCount int
+
+		mockedService.On("TheExampleMethod2", MatchedBy(func(b bool) bool {
+			evalCount++
+			return b
+		})).Return().Twice()
+
+		mockedService.TheExampleMethod2(true)
+		assert.Equal(t, 1, evalCount)
+
+		tt := new(testing.T)
+		assert.False(t, mockedService.AssertExpectations(tt))
+		assert.Equal(t, 1, evalCount)
+
+		mockedService.TheExampleMethod2(true)
+		assert.Equal(t, 2, evalCount)
+
+		tt2 := new(testing.T)
+		assert.True(t, mockedService.AssertExpectations(tt2))
+		assert.Equal(t, 2, evalCount)
+	})
+
+	t.Run("with NotBefore", func(t *testing.T) {
+		t.Parallel()
+
+		var mockedService TestExampleImplementation
+		var evalCount int
+
+		first := mockedService.On("TheExampleMethod2", MatchedBy(func(b bool) bool {
+			evalCount++
+			return b
+		})).Return()
+		mockedService.On("TheExampleMethod", 1, 2, 3).Return(4, nil).NotBefore(first)
+
+		mockedService.TheExampleMethod2(true)
+		assert.Equal(t, 1, evalCount)
+
+		mockedService.TheExampleMethod(1, 2, 3)
+		assert.Equal(t, 1, evalCount)
+
+		tt := new(testing.T)
+		assert.True(t, mockedService.AssertExpectations(tt))
+		assert.Equal(t, 1, evalCount)
+	})
+
+	t.Run("mutated pointer argument", func(t *testing.T) {
+		t.Parallel()
+
+		var mockedService TestExampleImplementation
+		var evalCount int
+
+		mockedService.On("TheExampleMethod3", MatchedBy(func(e *ExampleType) bool {
+			evalCount++
+			return e != nil && !e.ran
+		})).Return(nil)
+
+		arg := &ExampleType{ran: false}
+		assert.NoError(t, mockedService.TheExampleMethod3(arg))
+		arg.ran = true
+
+		tt := new(testing.T)
+		assert.True(t, mockedService.AssertExpectations(tt))
+		assert.Equal(t, 1, evalCount)
+	})
+
+	t.Run("overlapping expectation fallback preserved", func(t *testing.T) {
+		t.Parallel()
+
+		var mockedService TestExampleImplementation
+
+		mockedService.On("TheExampleMethod2", true).Return().Once()
+		mockedService.On("TheExampleMethod2", true).Return()
+
+		mockedService.TheExampleMethod2(true)
+
+		tt := new(testing.T)
+		assert.True(t, mockedService.AssertExpectations(tt))
+	})
+}
