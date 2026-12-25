@@ -1053,6 +1053,8 @@ func TestEqualValuesAndNotEqualValues(t *testing.T) {
 func TestContainsNotContains(t *testing.T) {
 	t.Parallel()
 
+	type namedString string
+
 	type A struct {
 		Name, Value string
 	}
@@ -1074,6 +1076,20 @@ func TestContainsNotContains(t *testing.T) {
 	}{
 		{"Hello World", "Hello", true},
 		{"Hello World", "Salut", false},
+		{namedString("Hello World"), "World", true},
+		{"Hello World", namedString("World"), true},
+		{namedString("Hello World"), namedString("Salut"), false},
+		{"Hello World", namedString(""), true},
+		{"Hello \u4e16\u754c", namedString("\u4e16\u754c"), true},
+		{"42", 42, false},
+		{"", nil, false},
+		{"<int Value>", 42, false},
+		{"<invalid Value>", nil, false},
+		{"<[]int Value>", []int{42}, false},
+		{"<map[string]int Value>", map[string]int{"x": 42}, false},
+		{"<bool Value>", true, false},
+		{"<float64 Value>", 1.5, false},
+		{"<*string Value>", (*string)(nil), false},
 		{list, "Bar", true},
 		{list, "Salut", false},
 		{complexList, &A{"g", "h"}, true},
