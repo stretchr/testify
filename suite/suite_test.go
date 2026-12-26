@@ -583,6 +583,65 @@ func TestSuiteWithStats(t *testing.T) {
 	assert.False(t, testStats["TestPanic"].Passed)
 }
 
+type suiteWithHookFailureAndStats struct {
+	Suite
+	failInAfterTest    bool
+	failInTearDownTest bool
+	stats              *SuiteInformation
+}
+
+func (s *suiteWithHookFailureAndStats) TestSomething() {}
+
+func (s *suiteWithHookFailureAndStats) AfterTest(_, _ string) {
+	if s.failInAfterTest {
+		s.T().Error("intentional AfterTest failure")
+	}
+}
+
+func (s *suiteWithHookFailureAndStats) TearDownTest() {
+	if s.failInTearDownTest {
+		s.T().Error("intentional TearDownTest failure")
+	}
+}
+
+func (s *suiteWithHookFailureAndStats) HandleStats(_ string, stats *SuiteInformation) {
+	s.stats = stats
+}
+
+func TestSuiteStatsIncludeHookFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		failInAfterTest    bool
+		failInTearDownTest bool
+	}{
+		{name: "AfterTest", failInAfterTest: true},
+		{name: "TearDownTest", failInTearDownTest: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &suiteWithHookFailureAndStats{
+				failInAfterTest:    tc.failInAfterTest,
+				failInTearDownTest: tc.failInTearDownTest,
+			}
+			passed := testing.RunTests(allTestsFilter, []testing.InternalTest{{
+				Name: t.Name() + "/suiteWithHookFailureAndStats",
+				F:    func(t *testing.T) { Run(t, s) },
+			}})
+
+			assert.False(t, passed, "nested suite should fail")
+			if !assert.NotNil(t, s.stats, "HandleStats should be called") {
+				return
+			}
+			assert.False(t, s.stats.Passed(), "suite stats should report failure")
+			testStats := s.stats.TestStats["TestSomething"]
+			if assert.NotNil(t, testStats, "test stats should exist") {
+				assert.False(t, testStats.Passed, "test stats should report failure")
+				assert.NotZero(t, testStats.Start)
+				assert.NotZero(t, testStats.End)
+			}
+		})
+	}
+}
+
 type suiteWithSkipInSetupAndStats struct {
 	Suite
 	wasCalled bool

@@ -186,8 +186,6 @@ func Run(t *testing.T, suite TestingSuite) {
 
 					r := recover()
 
-					stats.end(method.Name, !t.Failed() && r == nil)
-
 					if afterTestSuite, ok := suite.(AfterTest); ok {
 						afterTestSuite.AfterTest(suiteName, method.Name)
 					}
@@ -195,6 +193,8 @@ func Run(t *testing.T, suite TestingSuite) {
 					if tearDownTestSuite, ok := suite.(TearDownTestSuite); ok {
 						tearDownTestSuite.TearDownTest()
 					}
+
+					stats.end(method.Name, !t.Failed() && r == nil)
 
 					suite.SetT(parentT)
 					failOnPanic(t, r)
