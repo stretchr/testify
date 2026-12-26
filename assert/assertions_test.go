@@ -161,6 +161,10 @@ func TestObjectsAreEqualValues(t *testing.T) {
 		{3.14, complex128(1e+100 + 1e+100i), false},
 		{complex128(1e+10 + 1e+10i), complex64(1e+10 + 1e+10i), true},
 		{complex64(1e+10 + 1e+10i), complex128(1e+10 + 1e+10i), true},
+		{int32('x'), "x", false},
+		{"x", int32('x'), false},
+		{uint32('x'), "x", false},
+		{"x", uint32('x'), false},
 	}
 
 	for _, c := range cases {
@@ -1024,6 +1028,10 @@ func TestEqualValuesAndNotEqualValues(t *testing.T) {
 		{func() int { return 23 }, func() int { return 24 }, true},
 		{int(10), int(11), true},
 		{int(10), uint(10), false},
+		{int32('x'), "x", true},
+		{"x", int32('x'), true},
+		{uint32('x'), "x", true},
+		{"x", uint32('x'), true},
 
 		{struct{}{}, struct{}{}, false},
 	}

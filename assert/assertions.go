@@ -173,11 +173,19 @@ func ObjectsAreEqualValues(expected, actual interface{}) bool {
 
 	expectedType := expectedValue.Type()
 	actualType := actualValue.Type()
+	expectedNumeric := isNumericType(expectedType)
+	actualNumeric := isNumericType(actualType)
+	if expectedNumeric != actualNumeric {
+		// Converting between numeric and non-numeric types can produce unrelated
+		// values, such as integers converted to rune strings.
+		return false
+	}
+
 	if !expectedType.ConvertibleTo(actualType) {
 		return false
 	}
 
-	if !isNumericType(expectedType) || !isNumericType(actualType) {
+	if !expectedNumeric {
 		// Attempt comparison after type conversion
 		return reflect.DeepEqual(
 			expectedValue.Convert(actualType).Interface(), actual,
