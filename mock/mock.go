@@ -390,8 +390,7 @@ func (m *Mock) findExpectedCall(method string, arguments ...interface{}) (int, *
 
 	for i, call := range m.ExpectedCalls {
 		if call.Method == method {
-			_, diffCount := call.Arguments.Diff(arguments)
-			if diffCount == 0 {
+			if call.Arguments.countDifferences(arguments) == 0 {
 				expectedCall = call
 				if call.Repeatability > -1 {
 					return i, call
@@ -1082,6 +1081,72 @@ func (args Arguments) Diff(objects []interface{}) (string, int) {
 	}
 
 	return output, differences
+}
+
+// countDifferences returns the same number of differences as [Arguments.Diff]
+// without building the human readable report, which is far more expensive than
+// the comparison itself and useless when looking for a matching call.
+//
+// Any change to the matching rules must be applied to both functions.
+func (args Arguments) countDifferences(objects []interface{}) int {
+	var differences int
+
+	maxArgCount := len(args)
+	if len(objects) > maxArgCount {
+		maxArgCount = len(objects)
+	}
+
+	for i := 0; i < maxArgCount; i++ {
+		var actual, expected interface{} = missing, missing
+		if i < len(objects) {
+			actual = objects[i]
+		}
+		if i < len(args) {
+			expected = args[i]
+		}
+
+		if !argumentMatches(expected, actual) {
+			differences++
+		}
+	}
+
+	return differences
+}
+
+// argumentMatches reports whether actual satisfies expected.
+func argumentMatches(expected, actual interface{}) bool {
+	_, actualMissing := actual.(missingArgument)
+	_, expectedMissing := expected.(missingArgument)
+	if actualMissing || expectedMissing {
+		return false
+	}
+
+	switch expected := expected.(type) {
+	case argumentMatcher:
+		return matchesWithoutPanic(expected, actual)
+	case anythingOfTypeArgument:
+		return reflect.TypeOf(actual).Name() == string(expected) || reflect.TypeOf(actual).String() == string(expected)
+	case *IsTypeArgument:
+		return reflect.TypeOf(actual) == expected.t
+	case *FunctionalOptionsArgument:
+		if len(expected.values) > 0 && "[]"+reflect.TypeOf(expected.values[0]).String() != reflect.TypeOf(actual).String() {
+			return false
+		}
+		ef, af := assertOpts(expected.values, actual)
+		return ef == "" && af == ""
+	default:
+		return assert.ObjectsAreEqual(expected, Anything) || assert.ObjectsAreEqual(actual, Anything) || assert.ObjectsAreEqual(actual, expected)
+	}
+}
+
+// matchesWithoutPanic treats a panicking matcher as a mismatch.
+func matchesWithoutPanic(matcher argumentMatcher, actual interface{}) (matches bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			matches = false
+		}
+	}()
+	return matcher.Matches(actual)
 }
 
 // Assert compares the arguments with the specified objects and fails if
