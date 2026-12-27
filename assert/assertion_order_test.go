@@ -224,3 +224,14 @@ func TestOrderingMsgAndArgsForwarding(t *testing.T) {
 		Contains(t, out.buf.String(), expectedOutput)
 	}
 }
+
+func TestIsOrderedNil(t *testing.T) {
+	t.Parallel()
+
+	mockT := new(testing.T)
+
+	False(t, IsIncreasing(mockT, nil))
+	False(t, IsNonIncreasing(mockT, nil))
+	False(t, IsDecreasing(mockT, nil))
+	False(t, IsNonDecreasing(mockT, nil))
+}
