@@ -1180,6 +1180,11 @@ func diffLists(listA, listB interface{}) (extraA, extraB []interface{}) {
 
 	// Mark indexes in bValue that we already used
 	visited := make([]bool, bLen)
+	// Box the elements of B once instead of once per comparison
+	bElements := make([]interface{}, bLen)
+	for j := 0; j < bLen; j++ {
+		bElements[j] = bValue.Index(j).Interface()
+	}
 	for i := 0; i < aLen; i++ {
 		element := aValue.Index(i).Interface()
 		found := false
@@ -1187,7 +1192,7 @@ func diffLists(listA, listB interface{}) (extraA, extraB []interface{}) {
 			if visited[j] {
 				continue
 			}
-			if ObjectsAreEqual(bValue.Index(j).Interface(), element) {
+			if ObjectsAreEqual(bElements[j], element) {
 				visited[j] = true
 				found = true
 				break
@@ -1202,7 +1207,7 @@ func diffLists(listA, listB interface{}) (extraA, extraB []interface{}) {
 		if visited[j] {
 			continue
 		}
-		extraB = append(extraB, bValue.Index(j).Interface())
+		extraB = append(extraB, bElements[j])
 	}
 
 	return
