@@ -483,11 +483,13 @@ func (m *Mock) Called(arguments ...interface{}) Arguments {
 	// For Ex:  github_com_docker_libkv_store_mock.WatchTree.pN39_github_com_docker_libkv_store_mock.Mock
 	// uses interface information unlike golang github.com/docker/libkv/store/mock.(*Mock).WatchTree
 	// With GCCGO we need to remove interface information starting from pN<dd>.
-	if gccgoRE.MatchString(functionPath) {
+	if strings.Contains(functionPath, ".pN") && gccgoRE.MatchString(functionPath) {
 		functionPath = gccgoRE.Split(functionPath, -1)[0]
 	}
-	parts := strings.Split(functionPath, ".")
-	functionName := parts[len(parts)-1]
+	functionName := functionPath
+	if i := strings.LastIndexByte(functionPath, '.'); i >= 0 {
+		functionName = functionPath[i+1:]
+	}
 	return m.MethodCalled(functionName, arguments...)
 }
 
@@ -554,7 +556,7 @@ func (m *Mock) MethodCalled(methodName string, arguments ...interface{}) Argumen
 	call.totalCalls++
 
 	// add the call
-	m.Calls = append(m.Calls, *newCall(m, methodName, assert.CallerInfo(), arguments, call.ReturnArguments))
+	m.Calls = append(m.Calls, *newCall(m, methodName, nil, arguments, call.ReturnArguments))
 	m.mutex.Unlock()
 
 	// block if specified
@@ -874,15 +876,18 @@ func FunctionalOptions(values ...interface{}) *FunctionalOptionsArgument {
 type argumentMatcher struct {
 	// fn is a function which accepts one argument, and returns a bool.
 	fn reflect.Value
+
+	// expectType is the type of fn's single argument, cached at
+	// construction so Matches does not recompute it on every call.
+	expectType reflect.Type
+
+	// expectTypeNilSupported reports whether expectType can hold nil.
+	expectTypeNilSupported bool
 }
 
 func (f argumentMatcher) Matches(argument interface{}) bool {
-	expectType := f.fn.Type().In(0)
-	expectTypeNilSupported := false
-	switch expectType.Kind() {
-	case reflect.Interface, reflect.Chan, reflect.Func, reflect.Map, reflect.Slice, reflect.Ptr:
-		expectTypeNilSupported = true
-	}
+	expectType := f.expectType
+	expectTypeNilSupported := f.expectTypeNilSupported
 
 	argType := reflect.TypeOf(argument)
 	var arg reflect.Value
@@ -931,7 +936,18 @@ func MatchedBy(fn interface{}) argumentMatcher {
 		panic(fmt.Sprintf("assert: arguments: %s does not return a bool", fn))
 	}
 
-	return argumentMatcher{fn: reflect.ValueOf(fn)}
+	expectType := fnType.In(0)
+	expectTypeNilSupported := false
+	switch expectType.Kind() {
+	case reflect.Interface, reflect.Chan, reflect.Func, reflect.Map, reflect.Slice, reflect.Ptr:
+		expectTypeNilSupported = true
+	}
+
+	return argumentMatcher{
+		fn:                     reflect.ValueOf(fn),
+		expectType:             expectType,
+		expectTypeNilSupported: expectTypeNilSupported,
+	}
 }
 
 // Get Returns the argument at the specified index.
