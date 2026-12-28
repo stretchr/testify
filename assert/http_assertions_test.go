@@ -138,6 +138,30 @@ func TestHTTPStatusCode(t *testing.T) {
 	assert.False(mockT4.Failed())
 }
 
+func TestHTTPStatusAssertionsInvalidURL(t *testing.T) {
+	t.Parallel()
+
+	const path = "/%"
+	tests := []struct {
+		name  string
+		check func(TestingT) bool
+	}{
+		{"HTTPSuccess", func(t TestingT) bool { return HTTPSuccess(t, httpOK, "GET", path, nil) }},
+		{"HTTPRedirect", func(t TestingT) bool { return HTTPRedirect(t, httpOK, "GET", path, nil) }},
+		{"HTTPError", func(t TestingT) bool { return HTTPError(t, httpOK, "GET", path, nil) }},
+		{"HTTPStatusCode", func(t TestingT) bool { return HTTPStatusCode(t, httpOK, "GET", path, nil, http.StatusOK) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockT := new(errorsCapturingT)
+			False(t, tt.check(mockT))
+			if Len(t, mockT.errors, 1) {
+				ErrorContains(t, mockT.errors[0], "Failed to build test request")
+			}
+		})
+	}
+}
+
 func TestHTTPStatusesWrapper(t *testing.T) {
 	t.Parallel()
 
