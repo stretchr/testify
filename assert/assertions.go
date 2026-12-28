@@ -65,6 +65,65 @@ func ObjectsAreEqual(expected, actual interface{}) bool {
 		return expected == actual
 	}
 
+	// Fast path for the scalar types that dominate Equal calls in large
+	// suites: reflect.DeepEqual walks types through reflection even for
+	// a plain int or string. DeepEqual is only true for identical types,
+	// so a scalar expected value can only equal an actual value of the
+	// same builtin type, compared directly here.
+	switch exp := expected.(type) {
+	case string:
+		act, ok := actual.(string)
+		return ok && exp == act
+	case int:
+		act, ok := actual.(int)
+		return ok && exp == act
+	case int64:
+		act, ok := actual.(int64)
+		return ok && exp == act
+	case int32:
+		act, ok := actual.(int32)
+		return ok && exp == act
+	case uint:
+		act, ok := actual.(uint)
+		return ok && exp == act
+	case uint64:
+		act, ok := actual.(uint64)
+		return ok && exp == act
+	case uint32:
+		act, ok := actual.(uint32)
+		return ok && exp == act
+	case float64:
+		act, ok := actual.(float64)
+		return ok && exp == act
+	case float32:
+		act, ok := actual.(float32)
+		return ok && exp == act
+	case bool:
+		act, ok := actual.(bool)
+		return ok && exp == act
+	case int8:
+		act, ok := actual.(int8)
+		return ok && exp == act
+	case int16:
+		act, ok := actual.(int16)
+		return ok && exp == act
+	case uint8:
+		act, ok := actual.(uint8)
+		return ok && exp == act
+	case uint16:
+		act, ok := actual.(uint16)
+		return ok && exp == act
+	case uintptr:
+		act, ok := actual.(uintptr)
+		return ok && exp == act
+	case complex64:
+		act, ok := actual.(complex64)
+		return ok && exp == act
+	case complex128:
+		act, ok := actual.(complex128)
+		return ok && exp == act
+	}
+
 	exp, ok := expected.([]byte)
 	if !ok {
 		return reflect.DeepEqual(expected, actual)
