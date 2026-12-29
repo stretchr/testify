@@ -88,6 +88,16 @@ func TestNotEqual(t *testing.T) {
 	}
 }
 
+func TestNotSame(t *testing.T) {
+	t.Parallel()
+
+	mockT := new(MockT)
+	NotSame(mockT, 1, 2)
+	if !mockT.Failed {
+		t.Error("NotSame should call FailNow for non-pointer arguments")
+	}
+}
+
 func TestExactly(t *testing.T) {
 	t.Parallel()
 
