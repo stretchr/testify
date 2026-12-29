@@ -503,11 +503,7 @@ func Equal(t TestingT, expected, actual interface{}, msgAndArgs ...interface{}) 
 	}
 
 	if !ObjectsAreEqual(expected, actual) {
-		diff := diff(expected, actual)
-		expected, actual = formatUnequalValues(expected, actual)
-		return Fail(t, fmt.Sprintf("Not equal: \n"+
-			"expected: %s\n"+
-			"actual  : %s%s", expected, actual, diff), msgAndArgs...)
+		return Fail(t, formatEqualityFailure("Not equal", expected, actual), msgAndArgs...)
 	}
 
 	return true
@@ -596,6 +592,12 @@ func samePointers(first, second interface{}) (same bool, ok bool) {
 	return first == second, true
 }
 
+func formatEqualityFailure(label string, expected, actual interface{}) string {
+	d := diff(expected, actual)
+	e, a := formatUnequalValues(expected, actual)
+	return fmt.Sprintf("%s: %s\nexpected: %s\nactual  : %s", label, d, e, a)
+}
+
 // formatUnequalValues takes two values of arbitrary types and returns string
 // representations appropriate to be presented to the user.
 //
@@ -638,11 +640,7 @@ func EqualValues(t TestingT, expected, actual interface{}, msgAndArgs ...interfa
 	}
 
 	if !ObjectsAreEqualValues(expected, actual) {
-		diff := diff(expected, actual)
-		expected, actual = formatUnequalValues(expected, actual)
-		return Fail(t, fmt.Sprintf("Not equal: \n"+
-			"expected: %s\n"+
-			"actual  : %s%s", expected, actual, diff), msgAndArgs...)
+		return Fail(t, formatEqualityFailure("Not equal", expected, actual), msgAndArgs...)
 	}
 
 	return true
@@ -674,11 +672,7 @@ func EqualExportedValues(t TestingT, expected, actual interface{}, msgAndArgs ..
 	actual = copyExportedFields(actual)
 
 	if !ObjectsAreEqualValues(expected, actual) {
-		diff := diff(expected, actual)
-		expected, actual = formatUnequalValues(expected, actual)
-		return Fail(t, fmt.Sprintf("Not equal (comparing only exported fields): \n"+
-			"expected: %s\n"+
-			"actual  : %s%s", expected, actual, diff), msgAndArgs...)
+		return Fail(t, formatEqualityFailure("Not equal (comparing only exported fields)", expected, actual), msgAndArgs...)
 	}
 
 	return true
