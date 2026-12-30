@@ -1178,6 +1178,25 @@ func diffLists(listA, listB interface{}) (extraA, extraB []interface{}) {
 	aLen := aValue.Len()
 	bLen := bValue.Len()
 
+	// Counting pays off on larger lists, but only when map equality
+	// agrees with ObjectsAreEqual. Pointers, for example, can be
+	// deeply equal even when they point to different addresses.
+	const minLenForCounting = 32
+	t := aValue.Type().Elem()
+	if aLen >= minLenForCounting && bLen >= minLenForCounting && t == bValue.Type().Elem() &&
+		(isNumericType(t) || t.Kind() == reflect.String || t.Kind() == reflect.Bool) {
+		// Skip the common prefix to avoid allocating a map for ordered lists.
+		start := 0
+		for start < aLen && start < bLen && aValue.Index(start).Interface() == bValue.Index(start).Interface() {
+			start++
+		}
+		extraA = unmatchedScalars(aValue, bValue, start)
+		if matched := aLen - len(extraA); matched < bLen {
+			extraB = unmatchedScalars(bValue, aValue, start)
+		}
+		return
+	}
+
 	// Mark indexes in bValue that we already used
 	visited := make([]bool, bLen)
 	for i := 0; i < aLen; i++ {
@@ -1205,6 +1224,24 @@ func diffLists(listA, listB interface{}) (extraA, extraB []interface{}) {
 		extraB = append(extraB, bValue.Index(j).Interface())
 	}
 
+	return
+}
+
+// unmatchedScalars consumes the first occurrences in list so duplicates
+// in the diff stay in the same order as in the pairwise scan.
+func unmatchedScalars(list, other reflect.Value, start int) (extra []interface{}) {
+	counts := make(map[interface{}]int)
+	for j := start; j < other.Len(); j++ {
+		counts[other.Index(j).Interface()]++
+	}
+	for i := start; i < list.Len(); i++ {
+		v := list.Index(i).Interface()
+		if counts[v] > 0 {
+			counts[v]--
+		} else {
+			extra = append(extra, v)
+		}
+	}
 	return
 }
 
