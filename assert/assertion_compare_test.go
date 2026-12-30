@@ -492,3 +492,23 @@ func TestComparingMsgAndArgsForwarding(t *testing.T) {
 		Contains(t, out.buf.String(), expectedOutput)
 	}
 }
+
+func TestCompareIncompatibleOperands(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name          string
+		first, second interface{}
+	}{
+		{"time and unrelated struct", time.Time{}, struct{}{}},
+		{"unrelated struct and time", struct{}{}, time.Time{}},
+		{"bytes and integer slice", []byte{1}, []int{1}},
+		{"integer slice and bytes", []int{1}, []byte{1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := &outputT{buf: bytes.NewBuffer(nil)}
+			False(t, Greater(out, tc.first, tc.second))
+			Contains(t, out.buf.String(), "Can not compare type")
+		})
+	}
+}
