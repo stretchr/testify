@@ -38,3 +38,21 @@ func TestPassedReturnsFalseWhenAllTestsFail(t *testing.T) {
 
 	assert.False(t, sinfo.Passed())
 }
+
+func TestSuiteInformationNilSafety(t *testing.T) {
+	var nilInfo *SuiteInformation
+	nilInfo.start("TestNil")
+	nilInfo.end("TestNil", true)
+	assert.True(t, nilInfo.Passed())
+
+	sinfo := &SuiteInformation{}
+	sinfo.end("TestMissing", true)
+	sinfo.start("TestStarted")
+	assert.NotNil(t, sinfo.TestStats["TestStarted"])
+	sinfo.end("TestStarted", true)
+	assert.True(t, sinfo.TestStats["TestStarted"].Passed)
+	assert.True(t, sinfo.Passed())
+
+	sinfo.TestStats["TestNilEntry"] = nil
+	assert.True(t, sinfo.Passed())
+}
