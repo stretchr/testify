@@ -25,6 +25,9 @@ func (s *SuiteInformation) start(testName string) {
 	if s == nil {
 		return
 	}
+	if s.TestStats == nil {
+		s.TestStats = make(map[string]*TestInformation)
+	}
 	s.TestStats[testName] = &TestInformation{
 		TestName: testName,
 		Start:    time.Now(),
@@ -35,13 +38,20 @@ func (s *SuiteInformation) end(testName string, passed bool) {
 	if s == nil {
 		return
 	}
-	s.TestStats[testName].End = time.Now()
-	s.TestStats[testName].Passed = passed
+	stats, ok := s.TestStats[testName]
+	if !ok || stats == nil {
+		return
+	}
+	stats.End = time.Now()
+	stats.Passed = passed
 }
 
 func (s *SuiteInformation) Passed() bool {
+	if s == nil {
+		return true
+	}
 	for _, stats := range s.TestStats {
-		if !stats.Passed {
+		if stats != nil && !stats.Passed {
 			return false
 		}
 	}
