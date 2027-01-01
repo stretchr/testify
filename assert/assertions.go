@@ -704,6 +704,12 @@ func Exactly(t TestingT, expected, actual interface{}, msgAndArgs ...interface{}
 
 // NotNil asserts that the specified object is not nil.
 //
+// NotNil passes for values whose type cannot hold nil (an int, a string, a
+// struct). When such a value is held in an interface, for example a
+// context.Context or an error backed by a struct, the assertion cannot see
+// the interface type and passes as well. Use the strict variant to fail on
+// types that cannot be nil.
+//
 //	assert.NotNil(t, err)
 func NotNil(t TestingT, object interface{}, msgAndArgs ...interface{}) bool {
 	if !isNil(object) {
@@ -715,6 +721,44 @@ func NotNil(t TestingT, object interface{}, msgAndArgs ...interface{}) bool {
 	return Fail(t, "Expected value not to be nil.", msgAndArgs...)
 }
 
+// NotNilStrict asserts that the specified object is not nil and that its type
+// can hold nil. Unlike NotNil, it fails when the object's type cannot be nil
+// (an int, a string, a struct), since such a value is never nil and the
+// assertion would otherwise always pass.
+//
+// Reflection only sees the dynamic value, so NotNilStrict also fails for an
+// interface holding a non-nillable value, for example a context.Context backed
+// by a struct. Use NotNil when asserting on an interface whose concrete type
+// is unknown.
+//
+//	assert.NotNilStrict(t, err)
+func NotNilStrict(t TestingT, object interface{}, msgAndArgs ...interface{}) bool {
+	if h, ok := t.(tHelper); ok {
+		h.Helper()
+	}
+	if object != nil && !isNillable(reflect.TypeOf(object)) {
+		return Fail(t, fmt.Sprintf("Invalid type: %T cannot be nil", object), msgAndArgs...)
+	}
+	if !isNil(object) {
+		return true
+	}
+	return Fail(t, "Expected value not to be nil.", msgAndArgs...)
+}
+
+// isNillable reports whether a value of the type may be nil.
+func isNillable(t reflect.Type) bool {
+	switch t.Kind() {
+	case
+		reflect.Chan, reflect.Func,
+		reflect.Interface, reflect.Map,
+		reflect.Ptr, reflect.Slice, reflect.UnsafePointer:
+
+		return true
+	}
+
+	return false
+}
+
 // isNil checks if a specified object is nil or not, without Failing.
 func isNil(object interface{}) bool {
 	if object == nil {
@@ -722,16 +766,7 @@ func isNil(object interface{}) bool {
 	}
 
 	value := reflect.ValueOf(object)
-	switch value.Kind() {
-	case
-		reflect.Chan, reflect.Func,
-		reflect.Interface, reflect.Map,
-		reflect.Ptr, reflect.Slice, reflect.UnsafePointer:
-
-		return value.IsNil()
-	}
-
-	return false
+	return isNillable(value.Type()) && value.IsNil()
 }
 
 // Nil asserts that the specified object is nil.

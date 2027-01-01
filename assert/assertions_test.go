@@ -879,6 +879,52 @@ func TestNotNil(t *testing.T) {
 	if NotNil(mockT, (*struct{})(nil)) {
 		t.Error("NotNil should return false: object is (*struct{})(nil)")
 	}
+	if !NotNil(mockT, 1) {
+		t.Error("NotNil should return true: 1 is not nil")
+	}
+	if !NotNil(mockT, "string") {
+		t.Error("NotNil should return true: \"string\" is not nil")
+	}
+	if !NotNil(mockT, struct{}{}) {
+		t.Error("NotNil should return true: struct{}{} is not nil")
+	}
+	var err error = notNilStructError{}
+	if !NotNil(mockT, err) {
+		t.Error("NotNil should return true: error backed by a struct is not nil")
+	}
+}
+
+type notNilStructError struct{}
+
+func (notNilStructError) Error() string { return "" }
+
+func TestNotNilStrict(t *testing.T) {
+	t.Parallel()
+
+	mockT := new(testing.T)
+
+	if !NotNilStrict(mockT, new(AssertionTesterConformingObject)) {
+		t.Error("NotNilStrict should return true: object is not nil")
+	}
+	if NotNilStrict(mockT, nil) {
+		t.Error("NotNilStrict should return false: object is nil")
+	}
+	if NotNilStrict(mockT, (*struct{})(nil)) {
+		t.Error("NotNilStrict should return false: object is (*struct{})(nil)")
+	}
+	if NotNilStrict(mockT, 1) {
+		t.Error("NotNilStrict should return false: 1 cannot be nil")
+	}
+	if NotNilStrict(mockT, "string") {
+		t.Error("NotNilStrict should return false: \"string\" cannot be nil")
+	}
+	if NotNilStrict(mockT, struct{}{}) {
+		t.Error("NotNilStrict should return false: struct{}{} cannot be nil")
+	}
+	var err error = notNilStructError{}
+	if NotNilStrict(mockT, err) {
+		t.Error("NotNilStrict should return false: error backed by a struct cannot be nil")
+	}
 }
 
 func TestNil(t *testing.T) {

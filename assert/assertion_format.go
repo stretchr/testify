@@ -669,12 +669,36 @@ func NotImplementsf(t TestingT, interfaceObject interface{}, object interface{},
 
 // NotNilf asserts that the specified object is not nil.
 //
+// NotNilf passes for values whose type cannot hold nil (an int, a string, a
+// struct). When such a value is held in an interface, for example a
+// context.Context or an error backed by a struct, the assertion cannot see
+// the interface type and passes as well. Use the strict variant to fail on
+// types that cannot be nil.
+//
 //	assert.NotNilf(t, err, "error message %s", "formatted")
 func NotNilf(t TestingT, object interface{}, msg string, args ...interface{}) bool {
 	if h, ok := t.(tHelper); ok {
 		h.Helper()
 	}
 	return NotNil(t, object, append([]interface{}{msg}, args...)...)
+}
+
+// NotNilStrictf asserts that the specified object is not nil and that its type
+// can hold nil. Unlike NotNil, it fails when the object's type cannot be nil
+// (an int, a string, a struct), since such a value is never nil and the
+// assertion would otherwise always pass.
+//
+// Reflection only sees the dynamic value, so NotNilStrictf also fails for an
+// interface holding a non-nillable value, for example a context.Context backed
+// by a struct. Use NotNil when asserting on an interface whose concrete type
+// is unknown.
+//
+//	assert.NotNilStrictf(t, err, "error message %s", "formatted")
+func NotNilStrictf(t TestingT, object interface{}, msg string, args ...interface{}) bool {
+	if h, ok := t.(tHelper); ok {
+		h.Helper()
+	}
+	return NotNilStrict(t, object, append([]interface{}{msg}, args...)...)
 }
 
 // NotPanicsf asserts that the code inside the specified PanicTestFunc does NOT panic.
