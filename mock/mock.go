@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stretchr/objx"
@@ -20,6 +21,8 @@ import (
 
 // regex for GCCGO functions
 var gccgoRE = regexp.MustCompile(`\.pN\d+_`)
+
+var nextMockID uint32
 
 // TestingT is an interface wrapper around *testing.T
 type TestingT interface {
@@ -314,6 +317,24 @@ type Mock struct {
 	testData objx.Map
 
 	mutex sync.Mutex
+
+	// id lazily assigns a unique lock ordering key when acquiring mutexes across
+	// multiple Mock instances (for cross-mock NotBefore dependencies).
+	id uint32
+}
+
+func (m *Mock) lockID() uint32 {
+	if id := atomic.LoadUint32(&m.id); id != 0 {
+		return id
+	}
+	newID := atomic.AddUint32(&nextMockID, 1)
+	if newID == 0 {
+		newID = atomic.AddUint32(&nextMockID, 1)
+	}
+	if atomic.CompareAndSwapUint32(&m.id, 0, newID) {
+		return newID
+	}
+	return atomic.LoadUint32(&m.id)
 }
 
 // String provides a %v format string for Mock.
@@ -491,58 +512,169 @@ func (m *Mock) Called(arguments ...interface{}) Arguments {
 	return m.MethodCalled(functionName, arguments...)
 }
 
-// MethodCalled tells the mock object that the given method has been called, and gets
-// an array of arguments to return. Panics if the call is unexpected (i.e. not preceded
-// by appropriate [Mock.On] calls)
-// If Call.WaitFor is set, blocks until the channel is closed or receives a message.
-func (m *Mock) MethodCalled(methodName string, arguments ...interface{}) Arguments {
+func collectOtherMocks(m *Mock, requires []*Call) []*Mock {
+	var others []*Mock
+	for _, req := range requires {
+		if req.Parent == m {
+			continue
+		}
+		seen := false
+		for _, existing := range others {
+			if existing == req.Parent {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			others = append(others, req.Parent)
+		}
+	}
+	return others
+}
+
+func lockMocksInOrder(mocks []*Mock) {
+	for i := 1; i < len(mocks); i++ {
+		cur := mocks[i]
+		curID := cur.lockID()
+		j := i - 1
+		for j >= 0 && mocks[j].lockID() > curID {
+			mocks[j+1] = mocks[j]
+			j--
+		}
+		mocks[j+1] = cur
+	}
+	for _, mk := range mocks {
+		mk.mutex.Lock()
+	}
+}
+
+func unlockMocks(mocks []*Mock) {
+	for i := len(mocks) - 1; i >= 0; i-- {
+		mocks[i].mutex.Unlock()
+	}
+}
+
+func allMocksCoverRequires(locked []*Mock, requires []*Call) bool {
+	for _, req := range requires {
+		found := false
+		for _, mk := range locked {
+			if mk == req.Parent {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func (m *Mock) isCallStillActive(call *Call) bool {
+	if call.Repeatability <= -1 {
+		return false
+	}
+	for _, c := range m.ExpectedCalls {
+		if c == call {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Mock) matchAndRecordCall(methodName string, arguments ...interface{}) (*Call, <-chan time.Time, time.Duration, func()) {
 	m.mutex.Lock()
-	// TODO: could combine expected and closes in single loop
-	found, call := m.findExpectedCall(methodName, arguments...)
-
-	if found < 0 {
-		// expected call found, but it has already been called with repeatable times
-		if call != nil {
+	mLocked := true
+	var lockedMocks []*Mock
+	defer func() {
+		if lockedMocks != nil {
+			unlockMocks(lockedMocks)
+		} else if mLocked {
 			m.mutex.Unlock()
-			m.fail("\nassert: mock: The method has been called over %d times.\n\tEither do one more Mock.On(%#v).Return(...), or remove extra call.\n\tThis call was unexpected:\n\t\t%s\n\tat: %s", call.totalCalls, methodName, callString(methodName, arguments, true), assert.CallerInfo())
 		}
-		// we have to fail here - because we don't know what to do
-		// as the return arguments.  This is because:
-		//
-		//   a) this is a totally unexpected call to this method,
-		//   b) the arguments are not what was expected
-		closestCall, mismatch := m.findClosestCall(methodName, arguments...)
-		m.mutex.Unlock()
+	}()
 
-		if closestCall != nil {
-			m.fail("\n\nmock: Unexpected Method Call\n-----------------------------\n\n%s\n\nThe closest call I have is: \n\n%s\n\n%s\nDiff: %s\nat: %s\n",
-				callString(methodName, arguments, true),
-				callString(methodName, closestCall.Arguments, true),
-				diffArguments(closestCall.Arguments, arguments),
-				strings.TrimSpace(mismatch),
-				assert.CallerInfo(),
-			)
-		} else {
-			m.fail("\nassert: mock: I don't know what to return because the method call was unexpected.\n\tEither do Mock.On(%#v).Return(...) first, or remove the %s() call.\n\tThis method was unexpected:\n\t\t%s\n\tat: %s", methodName, methodName, callString(methodName, arguments, true), assert.CallerInfo())
+	var call *Call
+	for {
+		// TODO: could combine expected and closes in single loop
+		var found int
+		found, call = m.findExpectedCall(methodName, arguments...)
+
+		if found < 0 {
+			// expected call found, but it has already been called with repeatable times
+			if call != nil {
+				totalCalls := call.totalCalls
+				return nil, nil, 0, func() {
+					m.fail("\nassert: mock: The method has been called over %d times.\n\tEither do one more Mock.On(%#v).Return(...), or remove extra call.\n\tThis call was unexpected:\n\t\t%s\n\tat: %s", totalCalls, methodName, callString(methodName, arguments, true), assert.CallerInfo())
+				}
+			}
+			// we have to fail here - because we don't know what to do
+			// as the return arguments.  This is because:
+			//
+			//   a) this is a totally unexpected call to this method,
+			//   b) the arguments are not what was expected
+			closestCall, mismatch := m.findClosestCall(methodName, arguments...)
+
+			if closestCall != nil {
+				return nil, nil, 0, func() {
+					m.fail("\n\nmock: Unexpected Method Call\n-----------------------------\n\n%s\n\nThe closest call I have is: \n\n%s\n\n%s\nDiff: %s\nat: %s\n",
+						callString(methodName, arguments, true),
+						callString(methodName, closestCall.Arguments, true),
+						diffArguments(closestCall.Arguments, arguments),
+						strings.TrimSpace(mismatch),
+						assert.CallerInfo(),
+					)
+				}
+			}
+			return nil, nil, 0, func() {
+				m.fail("\nassert: mock: I don't know what to return because the method call was unexpected.\n\tEither do Mock.On(%#v).Return(...) first, or remove the %s() call.\n\tThis method was unexpected:\n\t\t%s\n\tat: %s", methodName, methodName, callString(methodName, arguments, true), assert.CallerInfo())
+			}
 		}
+
+		otherMocks := collectOtherMocks(m, call.requires)
+		if len(otherMocks) == 0 {
+			break
+		}
+
+		// Acquire all involved mock mutexes in deterministic ID order to avoid
+		// AB-BA deadlocks when mocks have mutual NotBefore dependencies.
+		allMocks := append(otherMocks, m)
+		mLocked = false
+		m.mutex.Unlock()
+		lockMocksInOrder(allMocks)
+		lockedMocks = allMocks
+
+		// Re-verify that call is still registered, repeatable, and covered by
+		// lockedMocks after temporarily releasing m.mutex.
+		if m.isCallStillActive(call) && allMocksCoverRequires(lockedMocks, call.requires) {
+			break
+		}
+
+		unlockMocks(lockedMocks)
+		lockedMocks = nil
+		m.mutex.Lock()
+		mLocked = true
 	}
 
 	for _, requirement := range call.requires {
 		if satisfied, _ := requirement.Parent.checkExpectation(requirement); !satisfied {
-			m.mutex.Unlock()
-			m.fail("mock: Unexpected Method Call\n-----------------------------\n\n%s\n\nMust not be called before%s:\n\n%s",
-				callString(call.Method, call.Arguments, true),
-				func() (s string) {
-					if requirement.totalCalls > 0 {
-						s = " another call of"
-					}
-					if call.Parent != requirement.Parent {
-						s += " method from another mock instance"
-					}
-					return
-				}(),
-				callString(requirement.Method, requirement.Arguments, true),
-			)
+			req := requirement
+			reqTotalCalls := req.totalCalls
+			reqIsOtherMock := call.Parent != req.Parent
+			return nil, nil, 0, func() {
+				var reason string
+				if reqTotalCalls > 0 {
+					reason = " another call of"
+				}
+				if reqIsOtherMock {
+					reason += " method from another mock instance"
+				}
+				m.fail("mock: Unexpected Method Call\n-----------------------------\n\n%s\n\nMust not be called before%s:\n\n%s",
+					callString(call.Method, call.Arguments, true),
+					reason,
+					callString(req.Method, req.Arguments, true),
+				)
+			}
 		}
 	}
 
@@ -555,13 +687,25 @@ func (m *Mock) MethodCalled(methodName string, arguments ...interface{}) Argumen
 
 	// add the call
 	m.Calls = append(m.Calls, *newCall(m, methodName, assert.CallerInfo(), arguments, call.ReturnArguments))
-	m.mutex.Unlock()
+	return call, call.WaitFor, call.waitTime, nil
+}
+
+// MethodCalled tells the mock object that the given method has been called, and gets
+// an array of arguments to return. Panics if the call is unexpected (i.e. not preceded
+// by appropriate [Mock.On] calls)
+// If Call.WaitFor is set, blocks until the channel is closed or receives a message.
+func (m *Mock) MethodCalled(methodName string, arguments ...interface{}) Arguments {
+	call, waitFor, waitTime, failFn := m.matchAndRecordCall(methodName, arguments...)
+	if failFn != nil {
+		failFn()
+		return nil
+	}
 
 	// block if specified
-	if call.WaitFor != nil {
-		<-call.WaitFor
+	if waitFor != nil {
+		<-waitFor
 	} else {
-		time.Sleep(call.waitTime)
+		time.Sleep(waitTime)
 	}
 
 	m.mutex.Lock()
