@@ -2638,6 +2638,9 @@ func TestNoFileExists(t *testing.T) {
 	True(t, NoFileExists(mockT, "non_existent_file"))
 
 	mockT = new(testing.T)
+	True(t, NoFileExists(mockT, filepath.Join("assertions.go", "child")))
+
+	mockT = new(testing.T)
 	True(t, NoFileExists(mockT, "../_codegen"))
 
 	link := getTempSymlinkPath(t, "assertions.go")
@@ -2694,6 +2697,9 @@ func TestNoDirExists(t *testing.T) {
 
 	mockT = new(testing.T)
 	True(t, NoDirExists(mockT, "non_existent_dir"))
+
+	mockT = new(testing.T)
+	True(t, NoDirExists(mockT, filepath.Join("assertions.go", "child")))
 
 	mockT = new(testing.T)
 	False(t, NoDirExists(mockT, "../_codegen"))
