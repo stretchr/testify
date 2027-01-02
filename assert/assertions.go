@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -1803,14 +1804,17 @@ func FileExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 }
 
 // NoFileExists checks whether a file does not exist in a given path. It fails
-// if the path points to an existing _file_ only.
+// if the path points to an existing _file_ or there is an error checking whether it exists.
 func NoFileExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 	if h, ok := t.(tHelper); ok {
 		h.Helper()
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
-		return true
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+			return true
+		}
+		return Fail(t, fmt.Sprintf("error when running os.Lstat(%q): %s", path, err), msgAndArgs...)
 	}
 	if info.IsDir() {
 		return true
@@ -1838,17 +1842,17 @@ func DirExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 }
 
 // NoDirExists checks whether a directory does not exist in the given path.
-// It fails if the path points to an existing _directory_ only.
+// It fails if the path points to an existing _directory_ or there is an error checking whether it exists.
 func NoDirExists(t TestingT, path string, msgAndArgs ...interface{}) bool {
 	if h, ok := t.(tHelper); ok {
 		h.Helper()
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
 			return true
 		}
-		return true
+		return Fail(t, fmt.Sprintf("error when running os.Lstat(%q): %s", path, err), msgAndArgs...)
 	}
 	if !info.IsDir() {
 		return true

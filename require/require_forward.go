@@ -1056,7 +1056,7 @@ func (a *Assertions) Nilf(object interface{}, msg string, args ...interface{}) {
 }
 
 // NoDirExists checks whether a directory does not exist in the given path.
-// It fails if the path points to an existing _directory_ only.
+// It fails if the path points to an existing _directory_ or there is an error checking whether it exists.
 func (a *Assertions) NoDirExists(path string, msgAndArgs ...interface{}) {
 	if h, ok := a.t.(tHelper); ok {
 		h.Helper()
@@ -1065,7 +1065,7 @@ func (a *Assertions) NoDirExists(path string, msgAndArgs ...interface{}) {
 }
 
 // NoDirExistsf checks whether a directory does not exist in the given path.
-// It fails if the path points to an existing _directory_ only.
+// It fails if the path points to an existing _directory_ or there is an error checking whether it exists.
 func (a *Assertions) NoDirExistsf(path string, msg string, args ...interface{}) {
 	if h, ok := a.t.(tHelper); ok {
 		h.Helper()
@@ -1098,7 +1098,7 @@ func (a *Assertions) NoErrorf(err error, msg string, args ...interface{}) {
 }
 
 // NoFileExists checks whether a file does not exist in a given path. It fails
-// if the path points to an existing _file_ only.
+// if the path points to an existing _file_ or there is an error checking whether it exists.
 func (a *Assertions) NoFileExists(path string, msgAndArgs ...interface{}) {
 	if h, ok := a.t.(tHelper); ok {
 		h.Helper()
@@ -1107,7 +1107,7 @@ func (a *Assertions) NoFileExists(path string, msgAndArgs ...interface{}) {
 }
 
 // NoFileExistsf checks whether a file does not exist in a given path. It fails
-// if the path points to an existing _file_ only.
+// if the path points to an existing _file_ or there is an error checking whether it exists.
 func (a *Assertions) NoFileExistsf(path string, msg string, args ...interface{}) {
 	if h, ok := a.t.(tHelper); ok {
 		h.Helper()

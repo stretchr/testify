@@ -2638,6 +2638,9 @@ func TestNoFileExists(t *testing.T) {
 	True(t, NoFileExists(mockT, "non_existent_file"))
 
 	mockT = new(testing.T)
+	True(t, NoFileExists(mockT, filepath.Join("assertions.go", "child")))
+
+	mockT = new(testing.T)
 	True(t, NoFileExists(mockT, "../_codegen"))
 
 	link := getTempSymlinkPath(t, "assertions.go")
@@ -2647,6 +2650,11 @@ func TestNoFileExists(t *testing.T) {
 	link = getTempSymlinkPath(t, "non_existent_file")
 	mockT = new(testing.T)
 	False(t, NoFileExists(mockT, link))
+
+	errorT := new(mockTestingT)
+	False(t, NoFileExists(errorT, "invalid\x00path"))
+	True(t, errorT.Failed())
+	Contains(t, errorT.errorString(), "error when running os.Lstat")
 }
 
 func getTempSymlinkPath(t *testing.T, file string) string {
@@ -2691,6 +2699,9 @@ func TestNoDirExists(t *testing.T) {
 	True(t, NoDirExists(mockT, "non_existent_dir"))
 
 	mockT = new(testing.T)
+	True(t, NoDirExists(mockT, filepath.Join("assertions.go", "child")))
+
+	mockT = new(testing.T)
 	False(t, NoDirExists(mockT, "../_codegen"))
 
 	link := getTempSymlinkPath(t, "assertions.go")
@@ -2700,6 +2711,11 @@ func TestNoDirExists(t *testing.T) {
 	link = getTempSymlinkPath(t, "non_existent_dir")
 	mockT = new(testing.T)
 	True(t, NoDirExists(mockT, link))
+
+	errorT := new(mockTestingT)
+	False(t, NoDirExists(errorT, "invalid\x00path"))
+	True(t, errorT.Failed())
+	Contains(t, errorT.errorString(), "error when running os.Lstat")
 }
 
 func TestJSONEq_EqualSONString(t *testing.T) {
