@@ -935,9 +935,9 @@ func containsElement(list interface{}, element interface{}) (ok, found bool) {
 	}
 
 	if listKind == reflect.Map {
-		mapKeys := listValue.MapKeys()
-		for i := 0; i < len(mapKeys); i++ {
-			if ObjectsAreEqual(mapKeys[i].Interface(), element) {
+		iter := listValue.MapRange()
+		for iter.Next() {
+			if ObjectsAreEqual(iter.Key().Interface(), element) {
 				return true, true
 			}
 		}

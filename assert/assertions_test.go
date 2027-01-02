@@ -1050,6 +1050,27 @@ func TestEqualValuesAndNotEqualValues(t *testing.T) {
 	}
 }
 
+func BenchmarkContainsMap(b *testing.B) {
+	for _, size := range []int{1, 1024} {
+		m := make(map[string]int, size)
+		for i := 0; i < size; i++ {
+			m[fmt.Sprint(i)] = i
+		}
+		b.Run(fmt.Sprintf("hit/%d", size), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				Contains(b, m, "0")
+			}
+		})
+		b.Run(fmt.Sprintf("miss/%d", size), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				NotContains(b, m, "missing")
+			}
+		})
+	}
+}
+
 func TestContainsNotContains(t *testing.T) {
 	t.Parallel()
 
@@ -1079,6 +1100,7 @@ func TestContainsNotContains(t *testing.T) {
 		{complexList, &A{"g", "h"}, true},
 		{complexList, &A{"g", "e"}, false},
 		{simpleMap, "Foo", true},
+		{map[*A]int{&A{"g", "h"}: 1}, &A{"g", "h"}, true},
 		{simpleMap, "Bar", false},
 		{zeroMap, "Bar", false},
 	}
