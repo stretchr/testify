@@ -1244,6 +1244,209 @@ func Test_Mock_Return_NotBefore_Orphan_Call(t *testing.T) {
 	})
 }
 
+func Test_Mock_Return_NotBefore_Different_Mock_Concurrent(t *testing.T) {
+	t.Parallel()
+
+	mock1 := new(TestExampleImplementation)
+	mock2 := new(TestExampleImplementation)
+
+	a := mock1.On("TheExampleMethod", 1, 2, 3).Return(4, nil)
+	mock1.On("TheExampleMethod2", true).Return()
+	mock2.On("TheExampleMethod2", true).Return().NotBefore(a)
+
+	mock1.TheExampleMethod(1, 2, 3)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 50; i++ {
+			mock1.TheExampleMethod(1, 2, 3)
+			mock1.TheExampleMethod2(true)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 50; i++ {
+			mock2.TheExampleMethod2(true)
+		}
+	}()
+	wg.Wait()
+
+	mock1.AssertExpectations(t)
+	mock2.AssertExpectations(t)
+}
+
+func Test_Mock_Return_NotBefore_Different_Mock_Bidirectional_Concurrent(t *testing.T) {
+	t.Parallel()
+
+	mock1 := new(TestExampleImplementation)
+	mock2 := new(TestExampleImplementation)
+
+	a := mock1.On("TheExampleMethod", 1, 2, 3).Return(4, nil)
+	d := mock2.On("TheExampleMethod", 1, 2, 3).Return(4, nil)
+	mock2.On("TheExampleMethod2", true).Return().NotBefore(a)
+	mock1.On("TheExampleMethod2", true).Return().NotBefore(d)
+
+	mock1.TheExampleMethod(1, 2, 3)
+	mock2.TheExampleMethod(1, 2, 3)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 50; i++ {
+			mock1.TheExampleMethod2(true)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 50; i++ {
+			mock2.TheExampleMethod2(true)
+		}
+	}()
+	wg.Wait()
+
+	mock1.AssertExpectations(t)
+	mock2.AssertExpectations(t)
+}
+
+func Test_Mock_Return_NotBefore_Concurrent_Unsatisfied_Failure(t *testing.T) {
+	t.Parallel()
+
+	mock1 := new(TestExampleImplementation)
+	mock2 := new(TestExampleImplementation)
+
+	const requiredCalls = 20
+	a := mock1.On("TheExampleMethod", 1, 2, 3).Return(4, nil).Times(requiredCalls)
+	mock2.On("TheExampleMethod2", true).Return().NotBefore(a).Maybe()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < requiredCalls; i++ {
+			mock1.TheExampleMethod(1, 2, 3)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < requiredCalls; i++ {
+			func() {
+				defer func() {
+					_ = recover()
+				}()
+				mock2.TheExampleMethod2(true)
+			}()
+		}
+	}()
+	wg.Wait()
+
+	mock1.AssertExpectations(t)
+	mock2.AssertExpectations(t)
+}
+
+func Test_Mock_Return_NotBefore_Same_Mock_Concurrent_Unsatisfied_Failure(t *testing.T) {
+	t.Parallel()
+
+	mockedService := new(TestExampleImplementation)
+
+	const requiredCalls = 20
+	a := mockedService.On("TheExampleMethod", 1, 2, 3).Return(4, nil).Times(requiredCalls)
+	mockedService.On("TheExampleMethod2", true).Return().NotBefore(a).Maybe()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < requiredCalls; i++ {
+			mockedService.TheExampleMethod(1, 2, 3)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < requiredCalls; i++ {
+			func() {
+				defer func() {
+					_ = recover()
+				}()
+				mockedService.TheExampleMethod2(true)
+			}()
+		}
+	}()
+	wg.Wait()
+
+	mockedService.AssertExpectations(t)
+}
+
+func Test_Mock_Return_NotBefore_Different_Mock_Once_Concurrent(t *testing.T) {
+	t.Parallel()
+
+	mock1 := new(TestExampleImplementation)
+	mock2 := new(TestExampleImplementation)
+
+	a := mock1.On("TheExampleMethod", 1, 2, 3).Return(4, nil)
+	mock2.On("TheExampleMethod2", true).Return().Once().NotBefore(a)
+	mock1.TheExampleMethod(1, 2, 3)
+
+	const goroutines = 8
+	start := make(chan struct{})
+	results := make(chan bool, goroutines)
+
+	var wg sync.WaitGroup
+	wg.Add(goroutines)
+	for i := 0; i < goroutines; i++ {
+		go func() {
+			defer wg.Done()
+			<-start
+			succeeded := true
+			func() {
+				defer func() {
+					if recover() != nil {
+						succeeded = false
+					}
+				}()
+				mock2.TheExampleMethod2(true)
+			}()
+			results <- succeeded
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	var successes int
+	for ok := range results {
+		if ok {
+			successes++
+		}
+	}
+	require.Equal(t, 1, successes)
+	mock2.AssertNumberOfCalls(t, "TheExampleMethod2", 1)
+	mock1.AssertExpectations(t)
+	mock2.AssertExpectations(t)
+}
+
+func Test_Mock_Return_NotBefore_Duplicate_Mock_Dependencies(t *testing.T) {
+	t.Parallel()
+
+	mock1 := new(TestExampleImplementation)
+	mock2 := new(TestExampleImplementation)
+
+	a1 := mock1.On("TheExampleMethod", 1, 2, 3).Return(4, nil)
+	a2 := mock1.On("TheExampleMethod", 4, 5, 6).Return(7, nil)
+	mock2.On("TheExampleMethod2", true).Return().NotBefore(a1, a2)
+
+	mock1.TheExampleMethod(1, 2, 3)
+	mock1.TheExampleMethod(4, 5, 6)
+	require.NotPanics(t, func() {
+		mock2.TheExampleMethod2(true)
+	})
+
+	mock1.AssertExpectations(t)
+	mock2.AssertExpectations(t)
+}
+
 func Test_Mock_findExpectedCall(t *testing.T) {
 	t.Parallel()
 
